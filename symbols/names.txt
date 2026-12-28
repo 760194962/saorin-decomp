@@ -492,7 +492,7 @@
 45AC50 g_menu_se_move
 45AC54 g_menu_se_ok
 45AC58 g_menu_se_cancel
-45AB10 g_ex_spr_mem
+45AB10 g_ex
 45AB14 g_ex_spr
 45AB18 g_ex_cip_mem
 45AB1C g_ex_cip

@@ -566,6 +566,17 @@ static void script_keys(void) {
             if (p) p++;
             continue;
         }
+        if (sscanf(p, "%u:t:%u:%u", &ms, &mx, &my) == 3) {   /* a real click at (x, y) of the window, through the menus */
+            if (SDL_GetTicks() < ms) break;
+            SDL_Event ev; memset(&ev, 0, sizeof ev);
+            ev.type = SDL_MOUSEBUTTONDOWN; ev.button.button = SDL_BUTTON_LEFT; ev.button.x = (int)mx; ev.button.y = (int)my;
+            SDL_PushEvent(&ev);
+            ev.type = SDL_MOUSEBUTTONUP;
+            SDL_PushEvent(&ev);
+            p = strchr(p, ',');
+            if (p) p++;
+            continue;
+        }
         if (sscanf(p, "%u:m:%u:%u", &ms, &mx, &my) == 3) {   /* the mouse to (x, y), a left click 300 ms later */
             if (SDL_GetTicks() < ms) break;
             uint32_t lp = (my << 16) | mx;
@@ -1007,7 +1018,7 @@ void x86_api(int i) {
         case 0x180: r = g_lb_n < 64 ? (uint32_t)g_lb_n++ : 0xffffffffu; break;   /* LB_ADDSTRING */
         case 0x184: g_lb_n = 0; g_lb_sel = -1; r = 0; break;                      /* LB_RESETCONTENT */
         case 0x186: g_lb_sel = (int)ARG(3); r = 0; break;                         /* LB_SETCURSEL */
-        case 0x188: r = (uint32_t)g_lb_sel; break;                                /* LB_GETCURSEL */
+        case 0x188: r = g_lb_sel < 0 && g_lb_n ? 0 : (uint32_t)g_lb_sel; break;                                /* LB_GETCURSEL */
         case 0x18b: r = (uint32_t)g_lb_n; break;                                  /* LB_GETCOUNT */
         default: r = 0; break;
         }
@@ -1015,7 +1026,21 @@ void x86_api(int i) {
     case API_MessageBoxA: {
         char t[256], c[128]; str_get(t, ARG(1), sizeof t); str_get(c, ARG(2), sizeof c);
         fprintf(stderr, "[win] MessageBox: %s / %s\n", c, t);
-        r = 1; break;   /* IDOK / yes to quitting */
+        /* When the program is being closed from outside there is nobody to ask. */
+        int kind = (int)(ARG(3) & 15), two = kind != 0, ans = g_quit ? 0 : -1;
+        if (ans < 0) {
+            ov_ask(t, two ? 2 : 1, kind == 4);
+            present();
+            while ((ans = ov_answer()) < 0) {
+                pump();
+                if (g_quit) ans = two;   /* closed meanwhile: as if cancelled */
+                if (ans >= 0) { ov_ask_close(); break; }
+                SDL_Delay(5);
+            }
+            present();
+        }
+        r = kind == 4 ? (ans ? 7 : 6) : ans ? 2 : 1;   /* IDNO, IDYES, IDCANCEL, IDOK */
+        break;
     }
     /* messages */
     case API_PostMessageA: post(ARG(1), ARG(2), ARG(3)); r = 1; break;

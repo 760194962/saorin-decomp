@@ -1,9 +1,17 @@
 #include <windows.h>
 
-extern int pad0, pad1, pad2, pad3, pad4, pad5, pad6, pad7, pad8, pad9, pad10, pad11;     // moves the symbols that follow in the compiler's memory
+typedef struct {
+    int spr_mem;
+    int spr;
+    int cip_mem;
+    int cip;
+} SPRITE;
+
+
 
 int map_draw();
 int spr_draw();
+int draw_line();
 
 extern int g_menu_back_x;
 extern int g_menu_back_y;
@@ -133,6 +141,58 @@ int menu_draw_buttons(int a1)
         }
     }
 }
+
+extern int pad20, pad21, pad22, pad23, pad24;     // moves the symbols that follow in the compiler's memory
+extern int g_vote_x[];
+extern int g_vote_y[];
+extern int g_vote_now[];
+extern int g_vote_done[];
+extern int g_vote_page;
+extern int g_vote_rank[];
+extern SPRITE g_ex[];
+
+// FUNCTION 0x4115BF
+int vote_draw(void)
+{
+    int a;
+    int b;
+    int c;
+    int p;
+    int d;
+    int e;
+    int f;
+
+    if (!g_vote_page) {
+        return;
+    }
+    if (g_vote_page == 1) {
+        e = 0;
+        p = 3;
+    } else {
+        e = 3;
+        p = 4;
+    }
+    a = g_ex[0].spr;
+    for (c = 0; p > c; c++) {
+        if (g_vote_now[c]) {
+            for (d = 0; g_vote_now[c] > d; d++) {
+                draw_line(g_vote_x[c] + 32, g_vote_y[c] + 80 - d, g_vote_x[c] + 64, g_vote_y[c] + 80 - d, 19);
+            }
+        }
+        if ((unsigned)(e + c) < *(int *)a) {
+            b = *(int *)(a + (e + c) * 4 + 4);
+            f = g_ex[0].spr + (unsigned)b / 2 * 2;
+            spr_draw(g_vote_x[c], g_vote_y[c], f, 0, 0, g_ex[0].cip, 0, 0, 0, 0, 0, 0, 0, -1, -1, 0);
+        }
+        if (g_vote_done[c] == 1 && (unsigned)(g_vote_done[c] + 7) < *(int *)a) {
+            b = *(int *)(a + g_vote_rank[c] * 4 + 32);
+            f = g_ex[0].spr + (unsigned)b / 2 * 2;
+            spr_draw(g_vote_x[c], g_vote_y[c] - 10, f, 0, 0, g_ex[0].cip, 0, 0, 0, 0, 0, 0, 0, -1, -1, 0);
+        }
+    }
+}
+
+extern int pad40, pad41, pad42;     // moves the symbols that follow in the compiler's memory
 
 // FUNCTION 0x4117BC
 int view_draw_buttons(void)

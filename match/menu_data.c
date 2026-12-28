@@ -19,7 +19,7 @@ extern int g_manual_cip;
 extern int g_manual_back_map;
 extern int g_menu_spr_mem;
 extern int g_menu_cip;
-extern int g_ex_spr_mem;
+extern int g_ex;
 extern int g_manual_cip_mem;
 extern int g_manual_back_mem;
 extern int g_menu_back_cip_mem;
@@ -47,7 +47,7 @@ int menu_data_init(void)
     g_manual_cip_mem = 0;
     g_manual_cip = 0;
     for (p = 0; p < 5; p++) {
-        sprite_init(p * 16 + (int)&g_ex_spr_mem);
+        sprite_init(p * 16 + (int)&g_ex);
     }
 }
 
@@ -122,7 +122,7 @@ int menu_data_free(void)
         g_menu_cip = 0;
     }
     for (p = 0; p < 5; p++) {
-        sprite_free(p * 16 + (int)&g_ex_spr_mem);
+        sprite_free(p * 16 + (int)&g_ex);
     }
     for (p = 0; p < 10; p++) {
         wave_free(g_menu_se_move[p]);

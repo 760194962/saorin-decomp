@@ -7,13 +7,13 @@
 
 | 部分 | 状态 |
 |---|---|
-| `SAORIN.EXE` 还原 | 356 个函数里 353 个逐字节匹配，3 个差一处写法 |
+| `SAORIN.EXE` 还原 | 356 个函数全部逐字节匹配 |
 | `SAORIN.EXE` 移植 | Linux 上片头、标题、各级菜单、说明书、生ハムレース、神经衰弱、音乐音效、存钱都跑通；奖励图没有测试；Switch 没上过真机 |
 | `LVNSX.EXE` 移植 | Linux 上片头、标题、对话、回想、设置、音乐音效都正常，剧本自动跑到制作名单并回到标题；Switch 没上过真机 |
 
 ## 移植
 
-`tools/port.py` 把 `match/` 和 `src/near/` 翻成能在 64 位机器上编译的 C：原版把指针存在 `int` 里、把相邻的局部变量当结构体用，
+`tools/port.py` 把 `match/` 翻成能在 64 位机器上编译的 C：原版把指针存在 `int` 里、把相邻的局部变量当结构体用，
 所以翻译后的程序跑在一块 32 位的内存里，布局和原来的 exe 一样。生成的代码不提交，每次构建时重做。
 `port/` 是它需要的那部分 Windows（来自 WHITE ALBUM 和 Leaf Fight 97 的移植），以及声音、字体、手柄。
 
@@ -31,10 +31,15 @@ sh tools/lvnsx.sh LVNSX.EXE        # 重新生成 lvnsx/（要没打过补丁的
 gcc -DLVNSX -O2 -w -fsigned-char -fwrapv -fno-strict-aliasing -Iport $(sdl2-config --cflags) \
   port/*.c lvnsx/exe.c -o build/lvnsx $(sdl2-config --libs) -lm
 ```
-Switch：`make -f Makefile.switch`，再加 `PROGRAM=lvnsx` 做第二个，或直接用 GitHub Actions 的产物（两个都在里面）。
+最省事的办法是 Actions 产物里的 **`saorin-packer`**：解开后用浏览器打开 `saorin-packer.html`，拖入游戏文件夹（或光盘镜像），
+就得到可以直接解压到 SD 卡的压缩包，两个程序都在里面，图标取自你自己的 exe。文件不上传，断网也能用。
+页面的源码是 `web/index.html`，`tools/packer.py` 把编译好的两个 NRO 放进去。
+
+自己编译：`make -f Makefile.switch`，再加 `PROGRAM=lvnsx` 做第二个，或直接用 GitHub Actions 的产物（两个都在里面）。
 
 放进 `sdmc:/switch/saorin-nx/`：`saorin-nx.nro`、`lvnsx-nx.nro`、`SAORIN.EXE`、`LVNSX.EXE`（打过 `_inmm.dll` 音乐补丁的也能用）、全部 `.PAK`。
-音乐放在其中的 `music/`，名为 `Track02.mp3` 或 `02 Track 2.mp3`；也可以改放整张光盘的 cue/bin。存档写在 `save/`。
+音乐放在其中的 `music/`，名为 `Track02.mp3` 或 `02 Track 2.mp3`；也可以改放整张光盘的 cue/bin。存档和移植菜单的设置（`port.cfg`）写在 `save/`。
+想换字体，把含日文的 `.ttc`/`.ttf`/`.otf`（如 `msgothic.ttc`）放在同一文件夹，在 ＋ 菜单的「フォント」里切换；没有就用系统自带的。
 
 | Switch | 键盘 | |
 |---|---|---|
@@ -42,7 +47,10 @@ Switch：`make -f Makefile.switch`，再加 `PROGRAM=lvnsx` 做第二个，或�
 | A | Enter | 确定 |
 | B | Backspace（LVNSX 是 Esc） | 取消；赛跑里是减一注；LVNSX 里打开游戏菜单 |
 | 左摇杆、触屏 | 鼠标 | 指针；用摇杆时 A、B 是左右键 |
-| ＋ 或 － | F1 | 原来窗口上的菜单：音效、音乐、计分方式、**结束小游戏**等；LVNSX 是音乐、音效、指针跟随选项、终了 |
+| ＋ 或 － | F1 | 原来窗口上的菜单：音效、音乐、字体、计分方式、重置持有金、奖励图、**结束小游戏**等；LVNSX 是音乐、音效、指针跟随选项、终了 |
+
+原版会弹出的确认框（退出、重置持有金等）在移植版里也会弹出：A 选定，B 取消，也可以点。原版菜单里只有「窗口恢复默认大小」没有做，
+因为移植版是全屏的，换成了「画面の拡大」。「旧作紹介」里的「音楽の部屋」原本让人换上别的音乐 CD 来听，Switch 没有光驱，只能听本作的音乐。
 
 LVNSX 是短篇，标题和游戏菜单里都没有存档、读档，跑完全程也没写过存档文件。
 
@@ -53,8 +61,7 @@ LVNSX 是短篇，标题和游戏菜单里都没有存档、读档，跑完全�
 
 | | 函数 | 字节 |
 |---|---|---|
-| 已匹配 | 353 | 130,575 |
-| 差一处写法（`src/near/`） | 3 | 2,364 |
+| 已匹配 | 356 | 132,939 |
 
 游戏自己的代码（0x401DC0–0x42ACCF）就是这 356 个函数，中间没有空隙。`match/` 按原来的分文件方式放成
 49 个源文件（`sound.c`、`race_run.c`、`card_draw.c` ……），函数和全局变量都有名字，总表是 `symbols/names.txt`。
@@ -63,7 +70,7 @@ LVNSX 是短篇，标题和游戏菜单里都没有存档、读档，跑完全�
 
 ```
 pip install capstone pefile
-python tools/match.py --vc <MSVC410> --exe SAORIN.EXE            # 编译 match/ 并比较（约半分钟）；-d <函数|all> 看差异
+python tools/match.py --vc <MSVC410> --exe SAORIN.EXE            # 编译 match/ 并比较；-d <函数|all> 看差异
 python tools/draft.py --vc <MSVC410> --exe SAORIN.EXE 40A7F9     # 从反汇编起草 C；--keep 只把匹配的写到 src/auto/
 python tools/order.py 草稿.c                                      # 调整声明顺序，使操作数次序与原版一致
 python tools/rename.py                                           # 改了 symbols/names.txt 之后，把新名字写进源码

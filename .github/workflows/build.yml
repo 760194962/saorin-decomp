@@ -9,5 +9,8 @@ jobs:
       - run: apt-get update && apt-get install -y --no-install-recommends python3-pycparser
       - run: make -f Makefile.switch -j"$(nproc)"
       - run: make -f Makefile.switch PROGRAM=lvnsx -j"$(nproc)"
+      - run: python3 tools/packer.py saorin-nx.nro lvnsx-nx.nro saorin-packer.html
       - uses: actions/upload-artifact@v4
         with: {name: saorin-nx, path: '*.nro'}
+      - uses: actions/upload-artifact@v4
+        with: {name: saorin-packer, path: saorin-packer.html}

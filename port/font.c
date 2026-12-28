@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <dirent.h>
 
 #ifdef __SWITCH__
 #include <switch.h>
@@ -38,7 +39,7 @@ static int load_font_file(const char *path) {
     int idx = 0;
     { size_t n = strlen(path); if (n >= 11 && strcasecmp(path + n - 11, "msgothic.ttc") == 0 && stbtt_GetFontOffsetForIndex(buf, 2) >= 0) idx = 2; }
     int off = stbtt_GetFontOffsetForIndex(buf, idx);
-    if (off < 0 || !stbtt_InitFont(&g_font_info, buf, off)) {
+    if (off < 0 || !stbtt_InitFont(&g_font_info, buf, off) || !stbtt_FindGlyphIndex(&g_font_info, 0x3042)) {   /* no kana: of no use here */
         free(buf);
         return -1;
     }
@@ -456,4 +457,40 @@ int wa_text_draw(uint32_t *argb, int fb_w, int fb_h, int x, int y,
         n++;
     }
     return x;
+}
+
+/* ------------------------------------------------------------------------- */
+#define MAX_FONTS 16
+static char g_fonts[MAX_FONTS][128], g_fonts_dir[1024];
+static int  g_fonts_n, g_fonts_at;
+
+static int by_name(const void *a, const void *b) { return strcasecmp(a, b); }
+void wa_font_scan(const char *dir) {
+    snprintf(g_fonts_dir, sizeof g_fonts_dir, "%s", dir);
+    DIR *d = opendir(dir);
+    struct dirent *e;
+    while (d && (e = readdir(d)) && g_fonts_n < MAX_FONTS) {
+        size_t n = strlen(e->d_name);
+        if (n < 5 || n >= sizeof g_fonts[0] || e->d_name[0] == '.') continue;
+        const char *x = e->d_name + n - 4;
+        if (!strcasecmp(x, ".ttc") || !strcasecmp(x, ".ttf") || !strcasecmp(x, ".otf")) strcpy(g_fonts[g_fonts_n++], e->d_name);
+    }
+    if (d) closedir(d);
+    qsort(g_fonts, (size_t)g_fonts_n, sizeof g_fonts[0], by_name);
+    g_fonts_at = g_fonts_n;   /* the system's, until wa_font_select */
+}
+int  wa_font_count(void) { return g_fonts_n + 1; }
+const char *wa_font_name(int i) { return i >= 0 && i < g_fonts_n ? g_fonts[i] : ""; }
+int  wa_font_current(void) { return g_fonts_at; }
+/* A file that is no Japanese font is passed over for the next one; the system's comes last. */
+void wa_font_select(int i) {
+    char p[1200];
+    if (g_font_ready) wa_font_quit();
+    for (int k = 0; k < WA_GLYPH_CACHE; k++) { free(g_gcache[k].bits); memset(&g_gcache[k], 0, sizeof g_gcache[k]); }
+    for (; i >= 0 && i < g_fonts_n; i++) {
+        snprintf(p, sizeof p, "%s/%s", g_fonts_dir, g_fonts[i]);
+        if (load_font_file(p) == 0) { g_fonts_at = i; return; }
+    }
+    g_fonts_at = g_fonts_n;
+    wa_font_init(NULL);
 }

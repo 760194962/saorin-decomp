@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>さおりんといっしょ!! · Switch 打包工具</title>
+<style>
+  :root { --bg:#fff4f7; --card:#fff; --line:#f0c6d3; --pink:#d9437a; --text:#3b2730; --muted:#8a6c78; --ok:#16794a; --bad:#b3261e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1b1317; --card:#271b21; --line:#4c3340; --pink:#f277a3; --text:#f7e9ee; --muted:#bda1ac; --ok:#6fd8a2; --bad:#ff9a90; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.65 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; padding:32px 16px; }
+  main { max-width:760px; margin:0 auto; }
+  h1 { font-size:1.6rem; margin:0; } h2 { font-size:1.05rem; margin:0 0 10px; }
+  p { margin:6px 0; } .muted { color:var(--muted); font-size:.92rem; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-top:18px; }
+  #drop { border:2px dashed var(--line); border-radius:10px; padding:26px 16px; text-align:center; }
+  #drop.over { border-color:var(--pink); }
+  button { font:inherit; font-weight:600; border-radius:8px; padding:9px 18px; border:1px solid var(--pink); background:transparent; color:var(--pink); cursor:pointer; margin:8px 4px 0; }
+  button.main { background:var(--pink); color:var(--card); } button:disabled { opacity:.45; cursor:default; }
+  button:focus-visible, input:focus-visible { outline:3px solid var(--pink); outline-offset:2px; }
+  ul { margin:0; padding-left:20px; } .ok { color:var(--ok); } .bad { color:var(--bad); }
+  .icons { display:flex; gap:14px; margin:12px 0; flex-wrap:wrap; } .icons figure { margin:0; text-align:center; font-size:.85rem; color:var(--muted); }
+  .icons img { width:96px; height:96px; border-radius:10px; display:block; image-rendering:pixelated; margin:0 auto 4px; }
+  label { display:block; margin:8px 0; } progress { width:100%; margin-top:12px; accent-color:var(--pink); }
+  table { border-collapse:collapse; width:100%; font-size:.94rem; } td { padding:5px 8px 5px 0; border-top:1px solid var(--line); vertical-align:top; } td:first-child { white-space:nowrap; font-weight:600; }
+  code { font-size:.9em; overflow-wrap:anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <h1>さおりんといっしょ!!</h1>
+  <p class="muted">把你的 PC 版打包成 Switch 用的压缩包。文件只在这台电脑上处理，不会上传，断网也能用。</p>
+
+  <section>
+    <h2>1. 选择游戏</h2>
+    <div id="drop">
+      <p>把游戏文件夹拖到这里</p>
+      <p class="muted">里面要有 <code>SAORIN.EXE</code> 和全部 <code>.PAK</code>；也可以拖光盘镜像（<code>.cue</code> 和全部 <code>.bin</code>）</p>
+      <button id="pickDir">选择游戏文件夹</button><button id="pickFiles">选择光盘镜像</button>
+      <input id="dir" type="file" webkitdirectory multiple hidden><input id="files" type="file" multiple hidden>
+    </div>
+    <div id="found" aria-live="polite"></div>
+  </section>
+
+  <section>
+    <h2>2. 生成</h2>
+    <label><input type="checkbox" id="music" checked> 包含音乐</label>
+    <p class="muted">字体（可选）：Switch 自带的字体也能显示日文。想要 PC 上的样子，可以加入 <code>C:\Windows\Fonts\msgothic.ttc</code>，放几个都行，游戏里按 ＋ 切换。</p>
+    <button id="pickFont">加入字体</button><span id="fontName" class="muted"></span>
+    <input id="font" type="file" accept=".ttc,.ttf,.otf" multiple hidden>
+    <div><button id="build" class="main" disabled>生成 saorin-nx.zip</button></div>
+    <progress id="bar" max="1" value="0" hidden></progress>
+    <p id="msg" aria-live="polite"></p>
+  </section>
+
+  <section>
+    <h2>3. 放进 Switch</h2>
+    <ul>
+      <li>解压到 SD 卡根目录，文件会落在 <code>/switch/saorin-nx/</code>。</li>
+      <li>按住 R 启动任意一个游戏，进入 Homebrew Menu，再选 さおりんといっしょ!! 或 雫 (LVNSX)。</li>
+      <li>更新时直接覆盖即可，<code>save/</code> 里的存档不会被动到。</li>
+    </ul>
+    <table style="margin-top:14px">
+      <tr><td>十字键</td><td>选择</td></tr>
+      <tr><td>A</td><td>确定</td></tr>
+      <tr><td>B</td><td>取消；赛跑里减一注；雫 里打开游戏菜单</td></tr>
+      <tr><td>左摇杆、触屏</td><td>鼠标指针；用摇杆时 A、B 是左右键</td></tr>
+      <tr><td>＋ 或 −</td><td>原来窗口上的菜单：音效、音乐、字体、重置持有金、奖励图、退出等</td></tr>
+    </table>
+  </section>
+</main>
+<!--NRO-->
+<script>
+'use strict';
+const $ = id => document.getElementById(id), DIR = 'switch/saorin-nx/';
+const PAKS = ['BREAKDWN', 'NAMAHAMU', 'PCM', 'ROGO', ...Array.from({ length: 16 }, (_, i) => 'SAORIN' + String(i + 1).padStart(2, '0'))].map(n => n + '.PAK');
+const EXES = { 'SAORIN.EXE': 363008, 'LVNSX.EXE': 95744 };
+const SAVES = ['NAMAHAMU.INI', 'BREAKDWN.INI', 'SAORIN.INI'];
+const WANTED = new Set([...PAKS, 'MAXXDATA.PAK', ...Object.keys(EXES), ...SAVES]);
+let pack = null, fonts = [];
+
+/* ---- the programs, put in this page when it is built ---- */
+async function nro(name) {
+  const e = $('nro-' + name);
+  if (!e) throw new Error('这个网页里没有程序，请用 Actions 产物里的 saorin-packer.html');
+  const raw = Uint8Array.from(atob(e.textContent.trim()), c => c.charCodeAt(0));
+  return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+}
+
+/* ---- a disc image: the files of its data track ---- */
+const bytes = async (f, at, n) => new Uint8Array(await f.slice(at, at + n).arrayBuffer());
+async function isoFiles(file) {
+  let mode = null;
+  for (const [size, skip] of [[2352, 16], [2048, 0], [2352, 24], [2336, 8]]) {
+    const b = await bytes(file, 16 * size + skip, 6);
+    if (b.length === 6 && b[0] === 1 && String.fromCharCode(...b.slice(1)) === 'CD001') { mode = { size, skip }; break; }
+  }
+  if (!mode) return null;
+  const read = async (lba, n) => {
+    const out = new Uint8Array(n), step = 512;
+    for (let s = 0; s * 2048 < n; s += step) {
+      const b = await bytes(file, (lba + s) * mode.size, step * mode.size);
+      for (let k = 0; k < step && (s + k) * 2048 < n; k++) {
+        const at = (s + k) * 2048;
+        out.set(b.subarray(k * mode.size + mode.skip, k * mode.size + mode.skip + Math.min(2048, n - at)), at);
+      }
+    }
+    return out;
+  };
+  const found = new Map();
+  const walk = async (lba, n, depth) => {
+    const d = await read(lba, n), v = new DataView(d.buffer), subs = [];
+    for (let p = 0; p < n;) {
+      const len = d[p];
+      if (!len) { p = (p | 2047) + 1; continue; }
+      const at = v.getUint32(p + 2, true), size = v.getUint32(p + 10, true), nl = d[p + 32];
+      const name = String.fromCharCode(...d.subarray(p + 33, p + 33 + nl)).split(';')[0].toUpperCase();
+      if (d[p + 25] & 2) { if (nl > 1 || d[p + 33] > 1) subs.push([at, size]); }
+      else if (WANTED.has(name) && !found.has(name)) found.set(name, [at, size]);
+      p += len;
+    }
+    if (depth < 5) for (const s of subs) await walk(s[0], s[1], depth + 1);
+  };
+  const root = await read(16, 2048), rv = new DataView(root.buffer);
+  await walk(rv.getUint32(158, true), rv.getUint32(166, true), 0);
+  const out = new Map();
+  for (const [name, [at, size]] of found) out.set(name, new Blob([await read(at, size)]));
+  return out;
+}
+
+/* ---- what was chosen ---- */
+async function take(items) {   /* [{file, path}] */
+  pack = null; $('build').disabled = true; $('msg').textContent = '';
+  $('found').textContent = '正在读取…';
+  try {
+    const files = new Map(), music = [], base = p => p.split('/').pop();
+    const exe = items.filter(i => /(^|\/)SAORIN\.EXE$/i.test(i.path)).sort((a, b) => a.path.length - b.path.length)[0];
+    if (exe) {
+      const root = exe.path.slice(0, -'SAORIN.EXE'.length);
+      for (const i of items) {
+        if (!i.path.startsWith(root)) continue;
+        const rel = i.path.slice(root.length), up = rel.toUpperCase();
+        if (WANTED.has(up)) files.set(up, i.file);
+        else if (/^music\/(track\d+|\d+ track \d+)\.mp3$/i.test(rel)) music.push(['music/' + base(rel), i.file]);
+      }
+    }
+    const cue = items.filter(i => /\.cue$/i.test(i.path)).sort((a, b) => a.path.localeCompare(b.path))[0];
+    const images = items.filter(i => /\.(bin|img|iso)$/i.test(i.path)).sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
+    if (!exe) for (const i of images) {
+      const got = await isoFiles(i.file);
+      if (got && got.has('SAORIN.EXE')) { got.forEach((v, k) => files.set(k, v)); break; }
+    }
+    if (cue && !music.length) {   /* the music straight from the disc: the cue and the files it names */
+      const text = new TextDecoder('shift_jis').decode(await cue.file.arrayBuffer());
+      const names = [...text.matchAll(/^\s*FILE\s+(?:"([^"]+)"|(\S+))/gmi)].map(m => base((m[1] || m[2]).replace(/\\/g, '/')));
+      const missing = names.filter(n => !images.some(i => base(i.path).toLowerCase() === n.toLowerCase()));
+      if (missing.length) throw new Error('光盘镜像不完整，缺少：' + missing.join('、'));
+      music.push([base(cue.path), cue.file]);
+      for (const n of names) music.push([n, images.find(i => base(i.path).toLowerCase() === n.toLowerCase()).file]);
+    }
+    if (!files.has('SAORIN.EXE')) throw new Error('没有找到 SAORIN.EXE。请选择游戏文件夹本身，或光盘镜像的 .cue 和全部 .bin。');
+    const lost = PAKS.filter(n => !files.has(n));
+    if (lost.length) throw new Error('游戏文件不完整，缺少：' + lost.join('、'));
+    const lvnsx = files.has('LVNSX.EXE') && files.has('MAXXDATA.PAK');
+    const notes = [];
+    for (const n in EXES) if (files.has(n) && files.get(n).size !== EXES[n]) throw new Error(n + ' 的大小和支持的版本不同（应为 ' + EXES[n] + ' 字节），打包后无法运行。');
+    const icons = { saorin: await icon(files.get('SAORIN.EXE')), lvnsx: lvnsx ? await icon(files.get('LVNSX.EXE')) : null };
+    pack = { files, music, icons, lvnsx };
+    const li = (c, t) => { const e = document.createElement('li'); e.className = c; e.textContent = t; return e; };
+    const ul = document.createElement('ul');
+    ul.append(li('ok', 'さおりんといっしょ!!：文件齐全'),
+      lvnsx ? li('ok', '雫 (LVNSX)：文件齐全') : li('bad', '雫 (LVNSX)：没有 LVNSX.EXE 或 MAXXDATA.PAK，不会打包'),
+      music.length ? li('ok', '音乐：' + (cue && /\.cue$/i.test(music[0][0]) ? '光盘镜像' : music.length + ' 首')) : li('bad', '音乐：没有找到 music 文件夹，也没有 .cue，打包后没有音乐'));
+    const pics = document.createElement('div'); pics.className = 'icons';
+    for (const [k, t] of [['saorin', 'さおりん'], ['lvnsx', '雫']]) if (icons[k]) {
+      const f = document.createElement('figure'), i = new Image(); i.alt = t + ' 的图标'; i.src = URL.createObjectURL(new Blob([icons[k]], { type: 'image/jpeg' }));
+      f.append(i, t); pics.append(f);
+    }
+    $('found').replaceChildren(pics, ul);
+    $('build').disabled = false;
+  } catch (e) {
+    const p = document.createElement('p'); p.className = 'bad'; p.textContent = e.message; $('found').replaceChildren(p);
+  }
+}
+
+/* ---- the exe's icon as the 256x256 JPEG the Switch wants ---- */
+async function icon(blob) {
+  const d = new Uint8Array(await blob.arrayBuffer()), v = new DataView(d.buffer);
+  const pe = v.getUint32(60, true), n = v.getUint16(pe + 6, true), so = pe + 24 + v.getUint16(pe + 20, true);
+  const rva = v.getUint32(pe + 24 + 112, true);   /* the resource directory */
+  let raw = 0;
+  for (let i = 0; i < n; i++) { const o = so + 40 * i, a = v.getUint32(o + 12, true); if (rva >= a && rva < a + Math.max(v.getUint32(o + 8, true), v.getUint32(o + 16, true))) raw = v.getUint32(o + 20, true) + rva - a; }
+  const found = [];
+  const walk = (at, level) => {
+    const k = v.getUint16(raw + at + 12, true) + v.getUint16(raw + at + 14, true);
+    for (let i = 0; i < k; i++) {
+      const id = v.getUint32(raw + at + 16 + 8 * i, true), to = v.getUint32(raw + at + 20 + 8 * i, true);
+      if (level === 0 && id !== 3) continue;
+      if (to >>> 31) walk(to & 0x7fffffff, level + 1);
+      else found.push(v.getUint32(raw + to, true) - rva + raw);
+    }
+  };
+  if (raw) walk(0, 0);
+  if (!found.length) throw new Error('exe 里没有图标，文件可能已损坏。');
+  const area = o => v.getUint32(o + 4, true) * v.getUint16(o + 14, true);
+  const o = found.sort((a, b) => area(b) - area(a))[0];
+  const w = v.getUint32(o + 4, true), h = v.getUint32(o + 8, true) / 2, bpp = v.getUint16(o + 14, true);
+  if (bpp !== 4 && bpp !== 8) throw new Error('不认识的图标格式');
+  const pal = o + 40, xor = pal + 4 * (v.getUint32(o + 32, true) || 1 << bpp), row = (w * bpp + 31 >> 5) * 4, and = xor + row * h, arow = (w + 31 >> 5) * 4;
+  const small = new OffscreenCanvas(w, h), sc = small.getContext('2d'), im = sc.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const s = h - 1 - y, b = d[xor + s * row + (x * bpp >> 3)], c = pal + 4 * (bpp === 8 ? b : x & 1 ? b & 15 : b >> 4), t = 4 * (y * w + x);
+    im.data.set([d[c + 2], d[c + 1], d[c], d[and + s * arow + (x >> 3)] & 0x80 >> (x & 7) ? 0 : 255], t);
+  }
+  sc.putImageData(im, 0, 0);
+  const big = new OffscreenCanvas(256, 256), bc = big.getContext('2d');
+  bc.fillStyle = '#fff'; bc.fillRect(0, 0, 256, 256); bc.imageSmoothingEnabled = false; bc.drawImage(small, 0, 0, 256, 256);
+  return new Uint8Array(await (await big.convertToBlob({ type: 'image/jpeg', quality: .95 })).arrayBuffer());
+}
+function withIcon(a, jpg) {   /* the asset section after the program: icon, nacp, romfs, each an offset and a size */
+  const v = new DataView(a.buffer, a.byteOffset), at = v.getUint32(0x18, true);
+  if (String.fromCharCode(...a.subarray(at, at + 4)) !== 'ASET') throw new Error('程序文件不完整');
+  const part = i => a.subarray(at + v.getUint32(at + 8 + 16 * i, true), at + v.getUint32(at + 8 + 16 * i, true) + v.getUint32(at + 16 + 16 * i, true));
+  const parts = [jpg, part(1), part(2)], out = new Uint8Array(at + 56 + parts.reduce((s, p) => s + p.length, 0)), w = new DataView(out.buffer);
+  out.set(a.subarray(0, at + 8));
+  let off = 56;
+  parts.forEach((p, i) => { w.setUint32(at + 8 + 16 * i, p.length ? off : 0, true); w.setUint32(at + 16 + 16 * i, p.length, true); out.set(p, at + off); off += p.length; });
+  return out;
+}
+
+/* ---- a zip without compression ---- */
+const CRC = Uint32Array.from({ length: 256 }, (_, i) => { for (let k = 0; k < 8; k++) i = i & 1 ? 0xedb88320 ^ i >>> 1 : i >>> 1; return i; });
+async function zip(entries, tick) {
+  const total = entries.reduce((s, e) => s + e[1].size, 0), body = [], dir = [], d = new Date();
+  const time = d.getHours() << 11 | d.getMinutes() << 5 | d.getSeconds() >> 1, date = d.getFullYear() - 1980 << 9 | d.getMonth() + 1 << 5 | d.getDate();
+  if (total > 0xf0000000) throw new Error('文件超过 4 GB，压缩包放不下。');
+  let at = 0, done = 0, dirSize = 0;
+  for (const [name, blob] of entries) {
+    let c = 0xffffffff;
+    for (let p = 0; p < blob.size; p += 1 << 22) {
+      const b = await bytes(blob, p, 1 << 22);
+      for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ c >>> 8;
+      done += b.length; tick(done / total);
+    }
+    const n = new TextEncoder().encode(name), h = new DataView(new ArrayBuffer(30)), e = new DataView(new ArrayBuffer(46));
+    h.setUint32(0, 0x04034b50, true); e.setUint32(0, 0x02014b50, true); e.setUint16(4, 20, true);
+    for (const [v, o] of [[h, 4], [e, 6]]) {
+      v.setUint16(o, 20, true); v.setUint16(o + 2, 0x800, true); v.setUint16(o + 6, time, true); v.setUint16(o + 8, date, true);
+      v.setUint32(o + 10, (c ^ 0xffffffff) >>> 0, true); v.setUint32(o + 14, blob.size, true); v.setUint32(o + 18, blob.size, true); v.setUint16(o + 22, n.length, true);
+    }
+    e.setUint32(42, at, true);
+    body.push(h, n, blob); dir.push(e, n);
+    at += 30 + n.length + blob.size; dirSize += 46 + n.length;
+  }
+  const z = new DataView(new ArrayBuffer(22));
+  z.setUint32(0, 0x06054b50, true); z.setUint16(8, entries.length, true); z.setUint16(10, entries.length, true); z.setUint32(12, dirSize, true); z.setUint32(16, at, true);
+  return new Blob([...body, ...dir, z], { type: 'application/zip' });
+}
+
+$('build').onclick = async () => {
+  const bar = $('bar'), msg = $('msg');
+  $('build').disabled = true; bar.hidden = false; bar.value = 0; msg.className = ''; msg.textContent = '正在生成…';
+  try {
+    const list = [];
+    for (const k of pack.lvnsx ? ['saorin', 'lvnsx'] : ['saorin']) list.push([DIR + k + '-nx.nro', new Blob([withIcon(await nro(k), pack.icons[k])])]);
+    pack.files.forEach((b, n) => { if (pack.lvnsx || (n !== 'LVNSX.EXE' && n !== 'MAXXDATA.PAK')) list.push([DIR + n, b]); });
+    if ($('music').checked) for (const [n, b] of pack.music) list.push([DIR + n, b]);
+    for (const f of fonts) list.push([DIR + f.name, f]);
+    const out = await zip(list, p => { bar.value = p; });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(out); a.download = 'saorin-nx.zip'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    msg.className = 'ok'; msg.textContent = '已生成 saorin-nx.zip（' + (out.size / 1048576).toFixed(1) + ' MB，' + list.length + ' 个文件），解压到 SD 卡根目录即可。';
+  } catch (e) { msg.className = 'bad'; msg.textContent = '生成失败：' + e.message; }
+  bar.hidden = true; $('build').disabled = false;
+};
+
+const list = fs => [...fs].map(file => ({ file, path: file.webkitRelativePath || file.name }));
+$('pickDir').onclick = () => $('dir').click(); $('pickFiles').onclick = () => $('files').click(); $('pickFont').onclick = () => $('font').click();
+for (const id of ['dir', 'files']) $(id).onchange = e => { if (e.target.files.length) take(list(e.target.files)); e.target.value = ''; };
+$('font').onchange = e => { fonts = [...e.target.files]; $('fontName').textContent = fonts.map(f => f.name).join('、'); };
+const drop = $('drop');
+document.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) drop.classList.remove('over'); });
+document.addEventListener('drop', async e => {
+  e.preventDefault(); drop.classList.remove('over');
+  const roots = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean), out = [];
+  const walk = async (x, at) => {
+    if (x.isFile) out.push({ file: await new Promise((r, j) => x.file(r, j)), path: at + x.name });
+    else for (const rd = x.createReader(); ;) {
+      const some = await new Promise((r, j) => rd.readEntries(r, j));
+      if (!some.length) break;
+      for (const y of some) await walk(y, at + x.name + '/');
+    }
+  };
+  for (const r of roots) await walk(r, '');
+  if (out.length) take(out);
+});
+</script>
+</body>
+</html>

@@ -6,6 +6,10 @@
 #include <stdio.h>
 
 int  ov_event(const SDL_Event *e);     /* every SDL event goes here first; 1: taken, the game does not see it */
+void ov_init(const char *save_dir);     /* what the menu kept; the fonts are known by then */
+void ov_ask(const char *sjis, int buttons, int yes_no);   /* a message box: OK (and cancel) */
+int  ov_answer(void);                  /* the button chosen, 0 or 1; -1 while there is none */
+void ov_ask_close(void);
 void ov_tick(void);                    /* now and then: moves the pointer */
 void ov_draw(uint32_t *argb);          /* over a copy of the 640x480 picture, never into the game's own */
 int  ov_is_open(void);

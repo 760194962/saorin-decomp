@@ -7,6 +7,12 @@
  * system font on Windows/Linux or Nintendo Switch shared font via libnx). */
 int  wa_font_init(const char *custom_path);
 void wa_font_quit(void);
+/* The fonts to choose from: every .ttc, .ttf and .otf in dir, then the system's own, whose name is "". */
+void wa_font_scan(const char *dir);
+int  wa_font_count(void);
+const char *wa_font_name(int i);
+int  wa_font_current(void);
+void wa_font_select(int i);
 
 /* Draw a single Shift-JIS or ASCII string onto an ARGB8888 framebuffer with 1px drop shadow.
  * Returns final X position. */

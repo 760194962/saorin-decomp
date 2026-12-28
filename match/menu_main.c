@@ -130,7 +130,7 @@ extern int g_vote_rank;
 extern int g_vote_rank_1;
 extern int g_vote_rank_2;
 extern int g_vote_rank_3;
-extern int g_ex_spr_mem;
+extern int g_ex;
 extern int g_ex_spr;
 extern int g_ex_cip_mem;
 extern int g_ex_cip;
@@ -937,10 +937,10 @@ int vote_shizuku(void)
     d[0] = menu_load_wave(0, 0);
     c = menu_load_wave(1, 1);
     b = menu_load_wave(4, 1);
-    if (pak_load("saorin01.pak", "saochara.spr", 1, (int)&g_ex_spr_mem)) {
-        g_ex_spr = GlobalLock(g_ex_spr_mem);
+    if (pak_load("saorin01.pak", "saochara.spr", 1, (int)&g_ex)) {
+        g_ex_spr = GlobalLock(g_ex);
     }
-    if (pak_load("saorin01.pak", "saochara.cip", 1, (int)&g_ex_spr_mem + 8)) {
+    if (pak_load("saorin01.pak", "saochara.cip", 1, (int)&g_ex + 8)) {
         g_ex_cip = GlobalLock(g_ex_cip_mem);
     }
     pal_load("saorin01.pak", "saochara.c16");
@@ -1033,7 +1033,7 @@ int vote_shizuku(void)
     }
     g_vote_page = 0;
     g_menu_buttons_on = 1;
-    sprite_free((int)&g_ex_spr_mem);
+    sprite_free((int)&g_ex);
     for (e = 0; e < 3; e++) {
         wave_free(d[e]);
     }
@@ -1059,10 +1059,10 @@ int vote_kizuato(void)
     d[0] = menu_load_wave(0, 0);
     c = menu_load_wave(1, 1);
     b = menu_load_wave(4, 1);
-    if (pak_load("saorin01.pak", "saochara.spr", 1, (int)&g_ex_spr_mem)) {
-        g_ex_spr = GlobalLock(g_ex_spr_mem);
+    if (pak_load("saorin01.pak", "saochara.spr", 1, (int)&g_ex)) {
+        g_ex_spr = GlobalLock(g_ex);
     }
-    if (pak_load("saorin01.pak", "saochara.cip", 1, (int)&g_ex_spr_mem + 8)) {
+    if (pak_load("saorin01.pak", "saochara.cip", 1, (int)&g_ex + 8)) {
         g_ex_cip = GlobalLock(g_ex_cip_mem);
     }
     pal_load("saorin01.pak", "saochara.c16");
@@ -1167,7 +1167,7 @@ int vote_kizuato(void)
     }
     g_vote_page = 0;
     g_menu_buttons_on = 1;
-    sprite_free((int)&g_ex_spr_mem);
+    sprite_free((int)&g_ex);
     for (e = 0; e < 3; e++) {
         wave_free(d[e]);
     }

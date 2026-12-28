@@ -20,6 +20,7 @@
 #include "audio.h"
 #include "disc.h"
 #include "font.h"
+#include "overlay.h"
 
 #include <SDL.h>
 #include <dirent.h>
@@ -135,15 +136,18 @@ int main(int argc, char **argv) {
         rc_win32_quit();   /* the console needs the screen */
         return cannot_start(why, dir);
     }
-    if (!font || !*font) {   /* a font the user put next to the game (Switch has no MS Gothic of its own) */
-        static const char *own[] = { "msgothic.ttc", "MSGOTHIC.TTC", "font.ttc", "font.ttf", NULL };
-        static char fp[1100];
-        for (int i = 0; own[i]; i++) {
-            FILE *t_ = NULL; snprintf(fp, sizeof fp, "%s/%s", dir, own[i]);
-            if ((t_ = fopen(fp, "rb"))) { fclose(t_); font = fp; break; }
-        }
+    /* a font the user put next to the game (Switch has no MS Gothic of its own), or the system's; the menu changes it */
+    wa_font_scan(dir);
+    if (font && *font) wa_font_init(font);
+    else {
+        static const char *own[] = { "msgothic.ttc", "font.ttc", "font.ttf", NULL };
+        int at = wa_font_current();
+        for (int i = 0; own[i] && at == wa_font_count() - 1; i++)
+            for (int k = 0; k < wa_font_count() - 1; k++) if (!strcasecmp(wa_font_name(k), own[i])) { at = k; break; }
+        wa_font_select(at);
     }
-    wa_font_init(font);
+    ov_init(save);
+    rc_apply_video();
     if (audio_init(dir) == 0) {
         if (open_cue(dir) == 0) audio_use_disc(&g_disc);
     }
