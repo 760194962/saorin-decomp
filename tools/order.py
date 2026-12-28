@@ -37,8 +37,8 @@ def join(p, g, loc, k):
     return p[1].rstrip() + "\n" + (pads(k) + NOTE if k else "") + "\n".join(g) + "\n\n" + p[3] + "".join(l + "\n" for l in loc) + p[5]
 
 
-def compiled(src):
-    """Instructions of the only function, globals told apart by a made-up address."""
+def compiled(src, name=None):
+    """Instructions of the only function (or the one called name), globals told apart by a made-up address."""
     with tempfile.TemporaryDirectory() as d:
         c, o = os.path.join(d, "t.c"), os.path.join(d, "t.obj")
         open(c, "w").write(src)
@@ -46,7 +46,11 @@ def compiled(src):
                            cwd=d, env=dict(os.environ, INCLUDE=match.win(match.inc_path(VC))), capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError(r.stdout[:300])
-        code, rel, _ = next(s for s in match.parse_obj(open(o, "rb").read())[1] if b"\x55\x8b\xec" in s[0])
+        syms, secs = match.parse_obj(open(o, "rb").read())
+        code, rel, _ = next(s for s in secs if b"\x55\x8b\xec" in s[0])
+        if name:
+            at0 = next(v for n, v, sec, _, _ in syms.values() if sec > 0 and re.fullmatch(r"_%s(@\d+)?" % name, n))
+            code, rel = code[at0:], [(a - at0, s, k) for a, s, k in rel if a >= at0]
     code = bytearray(code)
     for at, sym, kind in rel:
         if kind == 6:

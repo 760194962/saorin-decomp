@@ -1,0 +1,996 @@
+# Names given to the functions and globals of SAORIN.EXE.  One [section] per original source file, in the
+# order of the exe; tools/rename.py puts them into the sources.  Names are ours, the exe has none.
+
+[file]
+401DC0 file_check_ext
+401F50 path_set_ext
+401FB4 file_ask
+402156 file_create
+40217D file_delete
+4021A4 file_load_ask
+402294 file_load
+40236B file_save
+4023F3 file_append
+402489 file_size
+45A780 g_msg
+
+[song]
+4026C0 song_show
+4040C4 song_wait
+404132 song_draw
+4041C9 song_clear
+4041F5 song_lyric
+40425D song_sing
+4042F1 song_picture
+4043CB song_fade_out
+404490 song_fade_in
+439B48 g_song_text
+
+[race_data]
+404D00 race_data_init
+404D5B race_data_load
+404EBE race_data_free
+404FE1 race_load_wave
+405033 race_money_load
+40509E race_money_save
+45AC78 g_race_back_mem
+45AC9C g_race_back_map
+45AAD0 g_race_back_cip_mem
+45A2C0 g_race_back_cip
+45A6EC g_race_spr_mem
+45A6E0 g_race_spr
+45A210 g_race_cip_mem
+45A240 g_race_cip
+45AAA0 g_race_se_move
+45AAA4 g_race_se_coin
+45AAA8 g_race_se_start
+45AAAC g_race_se_count
+45AAB0 g_race_se_go
+
+[lzs]
+4051F0 lzs_unpack
+43C4C0 g_lzs_bit
+454A80 g_lzs_ring
+
+[sound]
+405460 sound_init
+405532 cd_open
+4055FC wave_open
+4056BD sound_exit
+40573D cd_close
+40579B wave_close
+40580E cd_door_open
+40583C cd_door_close
+40586A cd_play
+405902 cd_check_loop
+4059B6 cd_stop
+405A14 cd_pause
+405B21 cd_loop_on
+405B36 cd_loop_off
+405B8D wave_play
+405CEE wave_load_file
+405E55 wave_load
+405FD6 wave_free
+4060BC wave_stop
+40612C wave_pause
+40619C wave_on
+4061B1 wave_off
+4061CB wave_find_data
+43C4E8 g_cd_playing
+43C4EC g_wave_playing
+43C4F0 g_wave_priority
+455DB8 g_wave_out
+455DBC g_cd_track
+455DC0 g_cd_pos
+455DC8 g_wave_mem
+455DCC g_wave_data
+455DD0 g_wave_hdr_data
+455DD4 g_wave_hdr_size
+455DD8 g_wave_hdr_recorded
+455DDC g_wave_hdr_user
+455DE0 g_wave_hdr_flags
+455DE4 g_wave_hdr_loops
+455DE8 g_wave_hdr_next
+455DEC g_wave_hdr_reserved
+456278 g_cd_on
+45627C g_cd_dev
+456280 g_wave_on
+456288 g_wave_now
+45628C g_wave_now_data
+45AC7C g_wave_sem
+45A728 g_wave_busy
+
+[title]
+406720 game_run
+
+[font]
+406750 font_set_name
+406776 font_get_name
+406792 font_choose
+40684E font_dialog_proc
+406A19 font_exists
+406B07 font_enum_proc
+406BD9 font_set_size
+406C4A font_create
+406CF9 font_release
+4563B0 g_font_list
+4563B4 g_font_count
+45ABA4 g_font_size
+
+[pic]
+406EC0 pic_init
+406F85 pic_load_file
+407046 pic_load
+4070F9 pic_free
+4071E3 pic_free_all
+4072E4 pic_draw_all
+45C930 g_pic_opaque
+45C934 g_pic_show
+45C938 g_pic_x
+45C93C g_pic_y
+45C940 g_pic_mem
+45C944 g_pic_data
+45C948 g_pic_color
+45C94C g_pic_mesh
+45C950 g_pic_mesh_color
+
+[card_main]
+407560 card_main
+407774 card_shuffle
+4078A0 card_show_stage
+40792D card_show_result
+407B43 card_bonus
+407CF7 card_bonus_review
+43C6C8 g_card_bonus1_seen
+43C6CC g_card_bonus2_seen
+4563BC g_card_first
+
+[clip]
+408230 clip_line
+408741 clip_midpoint
+
+[title_logo]
+408920 title_show
+408D31 title_draw
+408D79 title_draw_back
+408DD7 title_draw_walkers
+40938D title_draw_logo
+43C888 g_title_back_x
+43C88C g_title_back_y
+43C890 g_walk0_right
+43C8A8 g_walk0_left
+43C8C0 g_walk1_right
+43C8E8 g_walk1_left
+43C910 g_walk2_right
+43C940 g_walk2_left
+43C970 g_walk3_right
+43C998 g_walk3_left
+43C9C0 g_walk_dir
+43C9CC g_walk3_dir
+4563C0 g_walk_cel
+4563CC g_walk3_cel
+4563D0 g_walk_wait
+4563DC g_walk3_wait
+4563E0 g_title_menu_on
+4563E8 g_walk_step
+4563F4 g_walk3_step
+4563F8 g_walk_x
+456404 g_walk3_x
+456408 g_walk_y
+456414 g_walk3_y
+456418 g_title_mesh
+45641C g_title_start_on
+
+[fade]
+409820 fade_in
+4098CC fade_out
+40997B fade_in_white
+409A27 fade_out_white
+409AD6 fade_scene_to
+409F95 pal_apply
+409FDB fade_flash
+40A15E fade_in_groups
+40A2DA fade_out_groups
+45A2A0 g_scene_level
+45AB78 g_scene_dark
+45AC84 g_screen_lit
+45B284 g_fading
+
+[menu_main]
+40A770 menu_draw
+40A7F9 menu_main
+40BF18 menu_race
+40BFEA menu_card
+40C0BC vote_shizuku
+40C54E vote_kizuato
+40CA69 work_intro
+40CC22 work_slides
+40CD5E work_story
+40CF3F slides_begin
+40CF6D slides_end
+40CF96 work_picture
+40D006 slide_show
+43CAD8 g_shizuku_votes
+43CADC g_shizuku_votes_1
+43CAE0 g_shizuku_votes_2
+43CAE8 g_kizuato_votes
+43CAEC g_kizuato_votes_1
+43CAF0 g_kizuato_votes_2
+43CAF4 g_kizuato_votes_3
+456438 g_visited_news
+45643C g_visited_scenario
+456440 g_visited_game
+456444 g_visited_corner
+456448 g_visited_illust
+45644C g_visited_song
+456450 g_visited_doujin
+456454 g_visited_works
+456458 g_visited_janki
+45645C g_visited_filsnown
+456460 g_visited_shizuku
+456464 g_visited_kizuato
+456468 g_visited_unmade
+45646C g_visited_vote
+456488 g_cursor
+45648C g_cursor_talk
+456490 g_cursor_news
+456494 g_cursor_scenario
+456498 g_cursor_game
+45649C g_cursor_corner
+4564A0 g_cursor_works
+4564A4 g_cursor_vote
+4564A8 g_cursor_sub
+4564AC g_cursor_song
+
+[race_text]
+40DB80 race_text_init
+40DC26 race_text_free
+40DC65 race_text_draw
+40DD10 race_text_odds
+40DDE8 race_text_bets
+40DEC0 race_text_money
+43CD40 g_race_text_layer
+43CD58 g_race_text_w
+43CD70 g_race_text_h
+43CD88 g_race_text_x
+43CDA0 g_race_text_y
+43CDB8 g_race_text_row
+45AE10 g_odds
+45AE14 g_bets
+45AE38 g_odds_5
+45AE3C g_bets_5
+
+[card_play]
+40DFF0 card_draw
+40E0D0 card_play
+40E482 card_judge
+40E727 card_all_taken
+43CE00 g_card_remember_rate
+43CE20 g_card_keep_rate
+43CE40 g_card_sure_rate
+
+[command]
+40E960 on_char
+40E9E0 on_command
+40ECB7 nop_40ecb7
+40ECC2 nop_40ecc2
+
+[thread]
+40EDB0 game_thread
+40EDD9 nop_40edd9
+40EDE4 return_0
+
+[view_select]
+40EE10 view_select
+43CF08 g_view_left
+43CF18 g_view_top
+43CF28 g_view_right
+43CF38 g_view_bottom
+
+[palette]
+40F570 pal_init
+40F8C6 pal_exit
+40F8EF pal_realize
+40F916 pal_reset
+40F99A pal_flush
+40F9BD pal_set
+40FA8A pal_load_file
+40FB42 pal_load
+40FC00 pal_mask_all
+40FC76 pal_mask_on
+40FCA5 pal_mask_off
+40FCD4 pal_fade_original
+41002F pal_fade
+41038A pal_tint
+4106CD pal_tint_add
+410916 pal_tint_masked
+410BD7 pal_save
+410BF9 pal_restore
+410C37 pal_get
+43CF58 g_sys_pal_low
+43CF59 g_sys_pal_low_g
+43CF5A g_sys_pal_low_b
+43CF73 g_sys_pal_high
+43CF74 g_sys_pal_high_g
+43CF75 g_sys_pal_high_b
+45A2D0 g_pal
+45A2D1 g_pal_g
+45A2D2 g_pal_b
+45A2D3 g_pal_flags
+45A6A4 g_pal_245
+45A6A5 g_pal_245_g
+45A6A6 g_pal_245_b
+45AE70 g_pal_org
+45AE71 g_pal_org_g
+45AE72 g_pal_org_b
+45AE73 g_pal_org_flags
+45B244 g_pal_org_245
+45B245 g_pal_org_245_g
+45B246 g_pal_org_245_b
+45BD80 g_sys_color_no
+45BFD0 g_pal_fade
+45BFD1 g_pal_fade_g
+45BFD2 g_pal_fade_b
+45BFD3 g_pal_fade_flags
+45C3D0 g_sys_color
+45C41F g_pal_mask_1
+45C420 g_pal_mask
+45C520 g_pal_saved
+45C920 g_hpal
+
+[menu_draw]
+411270 menu_draw_back
+4112D1 menu_draw_title
+411342 menu_draw_window
+41148D menu_draw_frame
+41150D menu_draw_buttons
+4115BF vote_draw
+4117BC view_draw_buttons
+43CF98 g_menu_back_x
+43CF9C g_menu_back_y
+43CFA0 g_button_x
+43CFC0 g_button_y
+43CFE0 g_vote_x
+43CFF0 g_vote_y
+43D000 g_view_button_x
+43D010 g_view_button_y
+43D020 g_cd_button_x
+43D038 g_cd_button_y
+
+[chip]
+411C30 scene_init
+411CC6 scene_load
+4120DE scene_free
+412282 sprite_init
+4122B4 sprite_load
+4123DA sprite_free
+412457 chip_animate
+41250B map_paste
+41259D map_copy
+4126F6 map_draw
+412D0C map_draw_key
+41342A spr_draw
+4147E4 map_draw_numbered
+414F73 chip_draw_number
+415063 chip_draw_digit
+41509E map_draw_small
+415710 map_draw_small_key
+43D070 g_chip_quarter
+43D080 g_digit
+43D238 g_digit_pos
+43D958 g_mesh
+45B2A0 g_chip_mask
+45B880 g_chip
+45B980 g_chip_tmp
+
+[card_draw]
+416DE0 card_draw_cards
+416F38 card_draw_panels
+417004 card_draw_cursor
+4170CA card_draw_stage
+41728F card_draw_result
+43D2B0 g_card_x
+43D310 g_card_y
+43D370 g_card_cursor_cel
+43D378 g_card_cursor_x
+43D3E0 g_card_cursor_y
+
+[line]
+4174C0 draw_line
+417694 draw_rect
+41770F draw_box
+
+[misc]
+417820 isin
+4178A4 icos
+41792C set_cursor_pos
+41797E rnd
+417BCD rnd_bits
+417C1A wait_input
+417C94 swap
+417CBC iabs
+417CD4 sign
+417CFD percent
+417D34 sub_min
+417D7A add_max
+417DA5 mem_clear
+417DDF mem_copy
+417E1A str_to_int
+417EA3 int_to_str
+43D498 g_sin
+4564F8 g_rnd_min
+4564FC g_rnd
+456500 g_rnd_msec
+456504 g_rnd_hour
+456508 g_rnd_sec
+
+[menu_select]
+4180F0 menu_select
+43D508 g_button_left
+43D528 g_button_top
+43D548 g_button_right
+43D568 g_button_bottom
+
+[leaf_logo]
+418890 leaf_logo
+418DAB leaf_logo_color
+418E56 leaf_logo_wait
+418F13 leaf_logo_check_skip
+43D5A8 g_leaf_step
+43D5AA g_leaf_step_g
+43D5AC g_leaf_step_b
+
+[card_input]
+419150 card_pick
+41961A card_pick_cpu
+43D5F8 g_card_left
+43D660 g_card_top
+43D6C8 g_card_right
+43D730 g_card_bottom
+
+[race_main]
+419CB0 race_main
+419DF2 race_init_runners
+419FE5 race_make_odds
+41A197 race_countdown
+41A230 race_goal
+41A266 race_pay
+41A561 race_bonus
+41A693 race_bonus_review
+43D7E8 g_race_bonus_money
+43D7F8 g_race_bonus_seen
+43D808 g_runner_y
+43D820 g_odds_base
+43D848 g_odds_range
+
+[winmain]
+41AB50 find_window_proc
+41AC1E WinMain
+41ACDD window_create
+41ADEC window_center
+41AE9E window_measure
+41AEF7 window_proc
+43E39C g_app_title
+
+[menu_data]
+41B590 menu_data_init
+41B648 menu_data_load
+41B823 menu_data_free
+41B978 menu_set_color
+41BADE menu_load_wave
+41BB21 menu_ini_load
+41BB69 menu_ini_save
+45A214 g_menu_back_mem
+45A218 g_menu_back_map
+45B280 g_menu_back_cip_mem
+45B288 g_menu_back_cip
+45AACC g_menu_spr_mem
+45A264 g_menu_spr
+45A24C g_menu_cip_mem
+45AAF4 g_menu_cip
+45AB98 g_menu_color
+45AC50 g_menu_se_move
+45AC54 g_menu_se_ok
+45AC58 g_menu_se_cancel
+45AB10 g_ex_spr_mem
+45AB14 g_ex_spr
+45AB18 g_ex_cip_mem
+45AB1C g_ex_cip
+
+[time]
+41BCF0 time_to_str
+41BD67 time_get
+41BEF1 timer_start
+41BF07 timer_passed
+41BF54 timer1_start
+41BF6A timer2_start
+41BF80 timer1_get
+41BFA5 timer2_get
+43E9B0 g_day_name
+43E9CC g_month_name
+43EA00 g_hour_name
+459EA8 g_timer2
+459EB8 g_timer1
+
+[gallery]
+41C080 gallery_illust
+41C314 gallery_doujin
+41C5D0 gallery_janki
+41C82C gallery_filsnown
+41CA88 gallery_shizuku
+41CCE4 gallery_kizuato
+41CF40 gallery_fils2
+41D19C gallery_novel3
+41D3F8 gallery_news
+41D6B3 cd_player
+41D836 gallery_thumb
+41D90D gallery_view
+41DD7A gallery_open
+43EAB0 g_doujin_talk
+43EAB4 g_doujin_talk_count
+456510 g_scroll_right
+456514 g_scroll_top
+456518 g_scroll_bottom
+45651C g_scroll_left
+
+[race_run]
+41E7E0 race_draw
+41E890 race_run
+41EA10 runner_run
+41EB08 runner_tired
+41EBED runner_lie_down
+41EC49 runner_rest
+41ED43 runner_get_up
+41EDF6 runner_dash
+41EECB runner_stall
+43EEB8 g_runner_run_cel
+43EEC8 g_runner_tired_cel
+43EF18 g_runner_lie_cel
+43EF48 g_runner_rest_cel
+43EF78 g_runner_up_cel
+
+[card_data]
+41F0F0 card_data_init
+41F14B card_data_load
+41F29D card_data_free
+41F3C0 card_load_wave
+41F412 card_ini_load
+41F45A card_ini_save
+45AB90 g_card_back_mem
+45ACA8 g_card_back_map
+45ABAC g_card_back_cip_mem
+45AAFC g_card_back_cip
+45AC98 g_card_spr_mem
+45A770 g_card_spr
+45AA8C g_card_cip_mem
+45AA90 g_card_cip
+45ADE0 g_card_se_move
+45ADE4 g_card_se_pick
+45ADE8 g_card_se_open
+45ADEC g_card_se_hit
+
+[init]
+41F550 on_create
+41F69F on_destroy
+41F71A nop_41f71a
+41F725 nop_41f725
+41F730 nop_41f730
+41F73B nop_41f73b
+
+[str]
+41F7D0 str_printf
+41FA0B printf_arg
+41FBFF printf_str
+41FDFF str_width
+41FE91 printf_int
+4200D5 str_get_int
+42012D str_size
+4201AC str_copy
+420201 str_copy_n
+42023F str_differs
+43F100 g_kana_mode
+43F108 g_kana_hiragana
+43F190 g_kana_katakana
+43F218 g_digit_char
+43F230 g_digit_wide
+43F250 g_overflow_wide
+456528 g_printf_digit
+456534 g_printf_args
+456538 g_printf_out
+45653C g_printf_in
+
+[menu_text]
+4205A0 menu_text_init
+42065A menu_text_caption
+4206B0 menu_text_window
+420745 menu_text_free
+420784 menu_text_draw
+420A42 menu_set_page
+420B31 view_text_buttons
+420BA2 cd_text_buttons
+420C13 talk_step
+420C96 talk
+420DC7 talk_today
+421CC2 gallery_caption
+421D2D cd_caption
+43F298 g_menu_layer
+43F2B8 g_menu_layer_on
+43F308 g_menu_layer_w
+43F378 g_menu_layer_h
+43F3E8 g_menu_layer_x
+43F458 g_menu_layer_y
+43F4C8 g_button_text
+43F560 g_page_count
+43F598 g_page_buttons
+43F738 g_view_button_text
+43F748 g_cd_button_text
+43F760 g_talk_text
+43FC10 g_date_buf
+43FC14 g_date_format
+43FE68 g_gallery_text
+43FF08 g_cd_text
+456544 g_talk_pos
+456548 g_talk_now
+
+[card_text]
+4223A0 card_text_init
+422450 card_text_free
+42248F card_text_draw
+42253A card_text_score
+42261A card_talk_step
+42269D card_draw_window
+422726 card_talk
+4228EF card_talk_start
+4229A8 card_talk_result
+422C0C card_talk_hit
+422E8B card_talk_miss
+422F6C card_talk_poke
+450558 g_card_layer
+450560 g_card_layer_w
+450568 g_card_layer_h
+450570 g_card_layer_x
+450578 g_card_layer_y
+450580 g_card_talk_text
+450670 g_card_poke_text
+4506C8 g_card_score_y
+456550 g_card_talk_now
+456554 g_card_talk_pos
+
+[pak]
+423610 pak_load
+
+[screen]
+423BD0 screen_clear
+423C3E screen_flip_rows
+423CC2 screen_put
+4242FE screen_put_raw
+4244AB screen_put_image
+424677 screen_put_glyph
+424850 screen_put_layer
+424A26 screen_init_dib
+424B1A screen_init_dib_rgb
+424C21 nop_424c21
+424C2C screen_show
+424CA5 nop_424ca5
+424CC2 screen_save_bmp
+424EE2 screen_copy_alloc
+424F28 screen_copy_free
+424F6C screen_copy
+424F98 screen_zoom
+4251EB screen_zoom_smooth
+451234 g_show_time
+4596F4 g_dib
+459844 g_dib_rgb
+459850 g_dib_buf
+459A80 g_dib_rgb_buf
+45A208 g_clear_color
+45AC90 g_no_flip
+
+[input]
+425B30 key_down
+425B63 input_update
+426448 input_get
+4265B4 input_reset
+426645 input_set_areas
+426684 nop_426684
+42668F nop_42668f
+42669A input_exit
+4266A5 input_set_mode
+451238 g_in_level
+45123C g_in_held
+451240 g_in_trigger
+451248 g_in_unused
+451268 g_in_up_release
+45126C g_in_down_release
+451270 g_in_left_release
+451274 g_in_right_release
+451278 g_in_cancel_release
+45127C g_in_ok_release
+451288 g_in_up_state
+45128C g_in_down_state
+451290 g_in_left_state
+451294 g_in_right_state
+451298 g_in_cancel_state
+45129C g_in_ok_state
+4512BC g_in_mode
+456560 g_keys
+456561 g_key_lbutton
+456562 g_key_rbutton
+456568 g_key_back
+45656D g_key_return
+456580 g_key_space
+456585 g_key_left
+456586 g_key_up
+456587 g_key_right
+456588 g_key_down
+4565B8 g_key_x
+4565BA g_key_z
+4565C2 g_key_pad2
+4565C4 g_key_pad4
+4565C6 g_key_pad6
+4565C8 g_key_pad8
+45A244 g_area_on
+45ABD0 g_area_up_left
+45ABD4 g_area_up_top
+45ABD8 g_area_up_right
+45ABDC g_area_up_bottom
+45ABE0 g_area_down_left
+45ABE4 g_area_down_top
+45ABE8 g_area_down_right
+45ABEC g_area_down_bottom
+45ABF0 g_area_left_left
+45ABF4 g_area_left_top
+45ABF8 g_area_left_right
+45ABFC g_area_left_bottom
+45AC00 g_area_right_left
+45AC04 g_area_right_top
+45AC08 g_area_right_right
+45AC0C g_area_right_bottom
+45AC10 g_area_upleft_left
+45AC14 g_area_upleft_top
+45AC18 g_area_upleft_right
+45AC1C g_area_upleft_bottom
+45AC20 g_area_upright_left
+45AC24 g_area_upright_top
+45AC28 g_area_upright_right
+45AC2C g_area_upright_bottom
+45AC30 g_area_downleft_left
+45AC34 g_area_downleft_top
+45AC38 g_area_downleft_right
+45AC3C g_area_downleft_bottom
+45AC40 g_area_downright_left
+45AC44 g_area_downright_top
+45AC48 g_area_downright_right
+45AC4C g_area_downright_bottom
+
+[manual]
+4269A0 manual_show
+426CC6 manual_draw
+426D62 manual_wait
+426E13 manual_page
+4512E0 g_manual_text
+45B270 g_manual_back_mem
+45A758 g_manual_back_map
+45AB70 g_manual_cip_mem
+45A730 g_manual_cip
+
+[race_draw]
+427080 race_draw_runners
+427142 race_draw_signs
+4271EF race_set_signs
+427293 race_draw_result
+42733F race_draw_cursor
+43E2D8 g_bet_x
+43E308 g_bet_y
+43E338 g_bet_of_pair
+
+[debug]
+4274D0 debug_peek
+42753B debug_screenshot
+4277A9 nop_4277a9
+4277B4 nop_4277b4
+4538E4 g_shot_no
+
+[text]
+427880 text_put_screen
+42795C text_step
+427E98 text_put
+427F7C text_reset
+427FD7 text_set_color
+427FFE text_set_shadow
+428025 text_get_number
+428095 text_put_char_screen
+42821A text_put_char
+4283C7 text_get_glyph
+4285D2 layer_init
+42863D layer_create
+428721 layer_free
+4287BD layer_free_all
+428870 layer_draw_all
+42890E layer_clear
+4289A4 layer_put_glyph
+4538F8 g_glyph_matrix
+456698 g_text_x
+45669C g_text_y
+4566A0 g_glyph_bits
+457A28 g_glyph
+458DB0 g_glyph_w
+458DB4 g_glyph_h
+458DC4 g_text_left
+45A2AC g_text_skip
+45A6E8 g_text_time
+45A718 g_text_shadow
+45AB6C g_text_nowait
+45ABB0 g_text_color
+45ABB4 g_text_key_wait
+45ADD0 g_text_delay
+45B294 g_text_end
+45CEF0 g_layer_show
+45CEF4 g_layer_x
+45CEF8 g_layer_y
+45CEFC g_layer_w
+45CF00 g_layer_h
+45CF04 g_layer_mem
+45CF08 g_layer_data
+45CF0C g_layer1_show
+45D0CC g_layer17_show
+45D0E8 g_layer18_show
+45D13C g_layer21_show
+45D158 g_layer22_show
+45D1C8 g_layer26_show
+45D1CC g_layer26_x
+45D1D0 g_layer26_y
+45D1E0 g_layer26_data
+
+[cd_select]
+4290D0 cd_select
+453910 g_cd_left
+453928 g_cd_top
+453940 g_cd_right
+453958 g_cd_bottom
+
+[saori_face]
+429940 face_draw
+429B57 face_set
+429BE3 face_blink
+453980 g_face_eyes
+453998 g_face_mouth
+4595A0 g_face_time
+4595A4 g_face_talking
+4595A8 g_face_blinking
+4595AC g_face_mouth_step
+4595B0 g_face_type
+4595B4 g_face_eye_step
+
+[race_bet]
+429D30 race_bet
+453A68 g_bet_left
+453A98 g_bet_top
+453AC8 g_bet_right
+453AF8 g_bet_bottom
+
+[card_face]
+42A370 card_face_draw
+42A5EE card_face_set
+42A6A3 card_face_blink
+453B50 g_card_eyes
+453B70 g_card_mouth
+453BD0 g_card_mouth_sad
+4595BC g_card_face_time
+4595C0 g_card_face_talking
+4595C4 g_card_face_blinking
+4595C8 g_card_mouth_step
+4595CC g_card_face_type
+4595D0 g_card_eye_step
+
+[globals]
+459EBC g_hwnd
+45A204 g_cd_mode
+45A20C g_frame_on
+45A21C g_goal_count
+45A220 g_menu_cursor
+45A224 g_pal_sem
+45A230 g_vote_now
+45A234 g_vote_now_1
+45A238 g_vote_now_2
+45A23C g_vote_now_3
+45A250 g_view_end
+45A254 g_lup_y
+45A258 g_lup_x
+45A25C g_card_cursor_type
+45A298 g_ok_pressed
+45A29C g_card_review
+45A2A4 g_rdown_y
+45A2A8 g_rdown_x
+45A2B4 g_card_pokes
+45A2BC g_key_sem
+45A2C4 g_card_cpu_knew
+45A6D0 g_other_window
+45A6DC g_lbutton
+45A6E4 g_card_result_mesh
+45A6F0 g_button_count
+45A700 g_vote_done
+45A704 g_vote_done_1
+45A708 g_vote_done_2
+45A70C g_vote_done_3
+45A714 g_screen_mem
+45A71C g_bet_cursor
+45A720 g_card_stage_mesh
+45A724 g_vote_page
+45A75C g_client_w
+45A760 g_client_h
+45A764 g_card_pick1
+45A768 g_card_pick2
+45A76C g_redraw
+45A774 g_card_point_rule
+45A880 g_card_stage
+45A888 g_card_result
+45A88C g_mouse_y
+45A890 g_mouse_x
+45A894 g_frame_h
+45A898 g_frame_w
+45A89C g_thread
+45A8A0 g_card_no
+45A8A4 g_card_open
+45A8A8 g_card_taken
+45A8AC g_card_known
+45A8B0 g_card_memory
+45AA80 g_menubar_h
+45AA84 g_screen
+45AAC8 g_card_stage_on
+45AAD4 g_ldown_y
+45AAD8 g_instance
+45AADC g_ldown_x
+45AAE0 g_goal_order
+45AAE4 g_goal_second
+45AAF8 g_race_review
+45AB00 g_vote_rank
+45AB04 g_vote_rank_1
+45AB08 g_vote_rank_2
+45AB0C g_vote_rank_3
+45AB60 g_find_proc
+45AB64 g_unused_45ab64
+45AB68 g_card_cursor_on
+45AB74 g_state
+45AB7C g_rbutton
+45AB80 g_other_found
+45AB88 g_card_combo
+45AB8C g_card_combo_cpu
+45AB94 g_cancel_pressed
+45AB9C g_card_wins
+45ABA0 g_screen_copy
+45ABA8 g_screen_w
+45ABB8 g_window_on
+45ABBC g_menu_buttons_on
+45ABC0 g_view_buttons_on
+45ABC4 g_screen_h
+45ABC8 g_bet_cursor_on
+45AC80 g_window_big
+45AC88 g_caption_h
+45AC8C g_rup_y
+45AC94 g_rup_x
+45ACA0 g_screen_copy_mem
+45ACA4 g_card_cursor
+45ACAC g_race_result_on
+45ACB0 g_runner
+45ACC4 g_runner_state
+45ACE0 g_runner0_power
+45AD18 g_runner1_power
+45AD50 g_runner2_power
+45AD88 g_runner3_power
+45ADC0 g_runner4_power
+45ADC8 g_card_points
+45ADCC g_card_points_cpu
+45AE08 g_desktop_h
+45AE60 g_desktop_w
+45B274 g_top_page
+45B278 g_card_pairs
+45B27C g_card_pairs_cpu
+45B28C g_card_cpu_first
+45B290 g_view_cursor
+45A710 g_text_dc
+43C5E0 g_font_changed
+43C5B8 g_font_selected
+43C5BC g_font_old
+43C5C0 g_font_name
+45A2B8 g_money

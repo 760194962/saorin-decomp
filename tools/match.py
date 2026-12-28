@@ -7,7 +7,7 @@ A function is marked in the source with a line  // FUNCTION 0x403A70
 right above it. A match means every byte is equal, and every relocated field
 (calls, globals, jump tables) points at the same address as in the original.
 A line  // FLAGS /Od /Gf  in a file replaces the default options for that file.
-Names resolve through symbols/*.csv, src/auto file names and // SYMBOL lines.
+Names resolve through symbols/names.txt, symbols/*.csv, src/auto file names and // SYMBOL lines.
 """
 import argparse, concurrent.futures, contextlib, csv, functools, glob, io, os, re, struct, subprocess, sys, tempfile
 
@@ -74,6 +74,10 @@ def load_symbols():
             n = [c for c in row if re.fullmatch(r"[A-Za-z_]\w*", c.strip())]
             if a and n:
                 s.setdefault(n[0].strip(), int(a[0], 16))
+    for l in open(os.path.join(ROOT, "symbols", "names.txt"), encoding="utf-8"):
+        m = re.match(r"([0-9A-F]{6}) (\w+)$", l)
+        if m:
+            s[m[2]] = int(m[1], 16)
     for f in glob.glob(os.path.join(ROOT, "src", "auto", "*.c")):
         m = re.match(r"([0-9A-F]{6})_(\w+)\.c", os.path.basename(f))
         if m:
@@ -165,15 +169,13 @@ def run(files, vc, exe, flags, diff=None, quiet=False, include=None, codes=None)
             symbols[n] = a
         with tempfile.TemporaryDirectory() as td:
             obj = os.path.join(td, "o.obj")
-            r = subprocess.run([*WIBO, cl_path(vc), "/nologo", "/c", "/W3" if not quiet else "/w",
+            r = subprocess.run([*WIBO, cl_path(vc), "/nologo", "/c", "/w",
                                 *(flags or own or DEFAULT_FLAGS).split(), "/Fo" + win(obj),
                                 *(["/I" + win(include)] if include else []), win(path)],
                                cwd=td, env=env, capture_output=True, text=True, errors="replace")
             if r.returncode:
                 print(r.stdout + r.stderr)
                 continue
-            if not quiet and "warning" in r.stdout and "src" + os.sep + "auto" not in path:
-                print(r.stdout)
             syms, secs = parse_obj(open(obj, "rb").read())
         for va, name in want:
             total += 1
