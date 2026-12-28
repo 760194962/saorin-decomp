@@ -10,7 +10,7 @@ int font_create(int a1, int a2, int a3, int a4);
 int __stdcall font_dialog_proc(int a1, int a2, int a3, int a4);
 int __stdcall font_enum_proc(int a1, int a2, int a3, int a4);
 
-extern char g_font_name[32];
+extern char g_font_name[32];      // "ＦＡ ぽぽる" at first, then the one chosen
 extern int g_font_changed;
 extern int g_font_list;
 extern int g_font_count;
@@ -60,8 +60,6 @@ int font_choose(void)
 }
 
 extern int pad1, pad2, pad3, pad4, pad5, pad6, pad7;     // moves the symbols that follow in the compiler's memory
-// ＦＡ ぽぽる
-// ＦＡ ぽぽる
 // FUNCTION 0x40684E
 int __stdcall font_dialog_proc(int a1, int a2, int a3, int a4)
 {
@@ -86,7 +84,7 @@ int __stdcall font_dialog_proc(int a1, int a2, int a3, int a4)
             b = SendDlgItemMessageA(a1, 1000, 392, 0, 0);
             p = g_font_list;
             p += b * 32;
-            str_copy("\x82" "e\x82` \x82\xdb\x82\xdb\x82\xe9", p);
+            str_copy(g_font_name, p);
             g_font_changed = 1;
             EndDialog(a1, 1);
             break;
@@ -95,7 +93,7 @@ int __stdcall font_dialog_proc(int a1, int a2, int a3, int a4)
                 b = SendDlgItemMessageA(a1, 1000, 392, 0, 0);
                 p = g_font_list;
                 p += b * 32;
-                str_copy("\x82" "e\x82` \x82\xdb\x82\xdb\x82\xe9", p);
+                str_copy(g_font_name, p);
                 g_font_changed = 1;
                 EndDialog(a1, 1);
             }
@@ -111,8 +109,6 @@ int __stdcall font_dialog_proc(int a1, int a2, int a3, int a4)
 
 // フォントリスト用のメモリの確保に失敗しました。
 // フォントリスト用のメモリの確保に失敗しました。
-// ＦＡ ぽぽる
-// ＦＡ ぽぽる
 // FUNCTION 0x406A19
 int font_exists(void)
 {
@@ -135,7 +131,7 @@ int font_exists(void)
     if (d > 0) {
         p = GlobalLock(e);
         for (c = 0; d > c; c++) {
-            if (!strcmp(p, "\x82" "e\x82` \x82\xdb\x82\xdb\x82\xe9")) {
+            if (!strcmp(p, g_font_name)) {
                 b = 1;
                 break;
             }
@@ -171,8 +167,6 @@ int __stdcall font_enum_proc(int a1, int a2, int a3, int a4)
     return 1;
 }
 
-// ＦＡ ぽぽる
-// ＦＡ ぽぽる
 // FUNCTION 0x406BD9
 int font_set_size(int a1)
 {
@@ -182,7 +176,7 @@ int font_set_size(int a1)
         }
         g_font_changed = 0;
         while (1) {
-            if (!font_create("\x82" "e\x82` \x82\xdb\x82\xdb\x82\xe9", a1, 0, 400)) {
+            if (!font_create(g_font_name, a1, 0, 400)) {
                 return;
             }
             font_choose();

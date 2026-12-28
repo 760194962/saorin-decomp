@@ -28,13 +28,23 @@
 - 增量链接：调用先经过 0x401000 起的跳转表，两个工具都已处理，看到的是真正的目标。
 - C 运行库从约 0x42ACD0 开始，用 4.1 的 `LIBCD.LIB` 确认了 197 个（`symbols/crt.txt`）；同样的检查 4.0 和 4.2 都明显更少。
 
+## 移植的结构
+
+- `tools/port.py`：读 `match/` 和 `src/near/`，局部变量按原来的栈位置放在客体内存里。`match/` 是唯一底本，改动要能通过 `match.py`；
+  只属于移植的改动写在 `port.py`（如 `without_a_mouse`）或 `port/`。用到新的 Windows 函数时加进 `port/api.h` 和 `port/win32.c`。
+- 游戏线程不是真线程：`GetMessage` 里直接运行它，它看时钟、看按键、睡眠时顺便派发窗口消息。
+- 屏幕是 256 色的：`g_idx` 存颜色号，换调色板时整屏重新上色，淡入淡出全靠它。
+- 按键状态按「已取出的消息」算，不按实际时刻算，否则快速按放会漏键。
+- 调试用的环境变量：`RC_SHOTS=<目录>` 截图、`RC_SHOT_MS`、`RC_KEYS` 脚本按键、`RC_CTL=<文件>` 运行中追加按键（格式见
+  `port/win32.c` 的 `script_keys`）、`RC_FAST=<倍速>`、`RC_FIXED_TIME`、`RC_TRACE=1`。无窗口运行加 `SDL_VIDEODRIVER=dummy`。
+
 ## 建议顺序
 
 1. `src/near/` 的三个函数：都只差 `(WORD *)g_45ab14 + n / 2` 一种写法，原版先读 `g_45ab14`。试过约 100 种写法和占位声明都不对。
 2. 命名和分文件已完成（`match/` 49 个文件）。还可以做：给局部变量、参数和结构体起名（局部变量名会动栈位置，参数名不会）。
    改名只改 `symbols/names.txt` 再跑 `tools/rename.py`，不要手工替换。名字是推测的，发现不对就改；把握较小的是
    `race_run.c` 里马的各种状态和 `chip`、`map_draw_*` 这类贴图函数。文字里的 `{c17b16…k}` 是排版指令。
-3. 移植：C 源码已够编译，`__asm` 的 23 个函数（多为贴图循环）要改写成 C。移植用的 Windows 层在 `hatune-nx`。
+3. 移植（`port/`、`tools/port.py`）：等用户上真机的结果。没有测过奖励图，也没有从头打到通关。
 4. `LVNSX.EXE`：用 `hatune-nx` 的 `tools/lift1.sh` 静态翻译。
 
 每次提交前跑一次不带文件参数的 `match.py`，匹配数不能减少，并更新 README 的进度表。

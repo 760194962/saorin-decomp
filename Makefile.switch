@@ -1,0 +1,86 @@
+#---------------------------------------------------------------------------------
+# Nintendo Switch build (devkitPro / devkitA64 + libnx + switch-sdl2)
+#   make -f Makefile.switch
+#---------------------------------------------------------------------------------
+.SUFFIXES:
+
+ifeq ($(strip $(DEVKITPRO)),)
+$(error "Please set DEVKITPRO in your environment. export DEVKITPRO=<path to>/devkitpro")
+endif
+
+TOPDIR ?= $(CURDIR)
+include $(DEVKITPRO)/libnx/switch_rules
+
+TARGET      := saorin-nx
+BUILD       := build-switch
+INCLUDES    := port
+APP_TITLE   := さおりんといっしょ!!
+APP_AUTHOR  := Leaf
+APP_VERSION := 0.1.0
+
+# match/ and src/near/ translated by tools/port.py into $(BUILD)/gen, on the Windows of port/win32.c.
+# Needs python3 with pycparser.
+ROOT       := $(if $(filter $(BUILD),$(notdir $(CURDIR))),$(CURDIR)/..,$(CURDIR))
+GEN_FILES  := $(notdir $(wildcard $(ROOT)/match/*.c)) \
+              $(foreach f,$(notdir $(wildcard $(ROOT)/src/near/*.c)),near_$(shell echo $(f) | cut -c8-)) calls.c
+PORT_FILES := main.c rt.c win32.c overlay.c disc.c audio.c font.c
+WA_FLAGS   := -w -fsigned-char -fwrapv -fno-strict-aliasing
+
+ARCH     := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
+CFLAGS   := -g -Wall -O2 -ffunction-sections $(ARCH) $(DEFINES) \
+            `$(PREFIX)pkg-config --cflags sdl2`
+CFLAGS   += $(INCLUDE) -D__SWITCH__
+CXXFLAGS := $(CFLAGS) -fno-rtti -fno-exceptions
+ASFLAGS  := -g $(ARCH)
+LDFLAGS  = -specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
+LIBS     := `$(PREFIX)pkg-config --static --libs sdl2` -lnx -lm
+LIBDIRS  := $(PORTLIBS) $(LIBNX)
+
+#---------------------------------------------------------------------------------
+ifneq ($(BUILD),$(notdir $(CURDIR)))
+#---------------------------------------------------------------------------------
+export OUTPUT  := $(CURDIR)/$(TARGET)
+export TOPDIR  := $(CURDIR)
+export DEPSDIR := $(CURDIR)/$(BUILD)
+
+export LD := $(CXX)   # SDL2 for Switch pulls in Mesa (C++)
+export OFILES := $(GEN_FILES:%.c=g_%.o) $(PORT_FILES:%.c=p_%.o)
+export INCLUDE := $(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) \
+                  $(foreach dir,$(LIBDIRS),-I$(dir)/include) -I$(CURDIR)/$(BUILD) -I$(CURDIR)/$(BUILD)/gen
+export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
+ifneq ($(wildcard $(TOPDIR)/icon.jpg),)
+export APP_ICON := $(TOPDIR)/icon.jpg
+export NROFLAGS += --icon=$(APP_ICON) --nacp=$(CURDIR)/$(TARGET).nacp
+else
+export NROFLAGS += --nacp=$(CURDIR)/$(TARGET).nacp
+endif
+
+.PHONY: $(BUILD) clean all
+all: $(BUILD)
+
+$(BUILD):
+	@[ -d $@ ] || mkdir -p $@
+	@python3 tools/port.py $@/gen
+	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile.switch
+
+clean:
+	@rm -fr $(BUILD) $(TARGET).nro $(TARGET).nacp $(TARGET).elf
+
+#---------------------------------------------------------------------------------
+else
+#---------------------------------------------------------------------------------
+DEPENDS := $(OFILES:.o=.d)
+
+$(OUTPUT).nro: $(OUTPUT).elf $(OUTPUT).nacp
+$(OUTPUT).elf: $(OFILES)
+
+g_%.o: gen/%.c
+	@echo $(notdir $<)
+	@$(CC) -MMD -MP -MF $(DEPSDIR)/g_$*.d $(CFLAGS) $(WA_FLAGS) -std=gnu11 -c $< -o $@
+p_%.o: $(ROOT)/port/%.c
+	@echo $(notdir $<)
+	@$(CC) -MMD -MP -MF $(DEPSDIR)/p_$*.d $(CFLAGS) $(WA_FLAGS) -std=gnu11 -c $< -o $@
+
+-include $(DEPENDS)
+#---------------------------------------------------------------------------------
+endif
