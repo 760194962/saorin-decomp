@@ -1,0 +1,15 @@
+*.EXE
+*.exe
+*.PAK
+*.pak
+*.bmp
+*.img
+*.ccd
+*.sub
+*.wav
+*.mp3
+*.obj
+*.nro
+__pycache__/
+MSVC*/
+wibo/
