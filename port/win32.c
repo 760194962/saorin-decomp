@@ -1,9 +1,11 @@
-/* The Windows SAORIN.EXE runs on: every function of api.h, on SDL2.  From the WHITE ALBUM and Leaf Fight 97 ports.
+/* The Windows SAORIN.EXE and LVNSX.EXE run on: every function of api.h, on SDL2.  From the WHITE ALBUM and
+ * Leaf Fight 97 ports.
  * What is particular to this program:
  *   - it draws in 256 colours and fades by changing the palette of the screen, so the picture is kept as palette
  *     indices and is recoloured when the palette changes;
  *   - the game runs in a thread of its own beside the window's.  Here it runs inside the window's GetMessage, and
- *     the messages are delivered whenever it looks at the clock or the keys, or sleeps: every loop does one of them. */
+ *     the messages are delivered whenever it looks at the clock or the keys, or sleeps: every loop does one of them.
+ * LVNSX.EXE has one thread, which runs the game inside a message sent at the start and takes the messages itself. */
 #include "guest.h"
 #include "winapi.h"
 #include "audio.h"
@@ -133,13 +135,13 @@ static HObj *h_get(uint32_t h, int type) {
 static SDL_Window *g_win;
 static SDL_Renderer *g_ren;
 static SDL_Texture *g_tex;
-static uint32_t g_fb[640 * 480];
-static uint32_t g_shown[640 * 480];   /* what is on the screen: the picture with the port's menus over it */
-static uint8_t g_idx[640 * 480];      /* the screen as the 256-colour display holds it */
+static uint32_t g_fb[640 * SCR_H];
+static uint32_t g_shown[640 * SCR_H];   /* what is on the screen: the picture with the port's menus over it */
+static uint8_t g_idx[640 * SCR_H];      /* the screen as the 256-colour display holds it */
 static uint32_t g_hwpal[256];         /* its palette */
-static int g_fb_w = 640, g_fb_h = 480;
+static int g_fb_w = 640, g_fb_h = SCR_H;
 static uint32_t g_wndproc;
-static int g_client_w = 640, g_client_h = 480;
+static int g_client_w = 640, g_client_h = SCR_H;
 static int g_adj_w = 8, g_adj_h = 46;   /* window minus client, from GetSystemMetrics below */
 static int g_invalid;            /* WM_PAINT pending */
 static uint32_t g_dc_pal;        /* palette selected into the window DC */
@@ -150,7 +152,7 @@ static uint8_t g_keys_seen[256];    /* and as of the last message taken, which i
 static uint32_t g_mouse_lp;      /* last mouse position, as WM_MOUSEMOVE's lParam */
 static int g_quit;
 static uint32_t g_quit_at;
-static char g_title[128] = "SAORIN.EXE";
+static char g_title[128] = EXE_NAME;
 
 #define HWND_DLG 0x00b00020u
 static int g_dlg_ended, g_lb_n, g_lb_sel;
@@ -179,7 +181,7 @@ static void shots(void) {
     if (!init) { init = 1; dir = getenv("RC_SHOTS"); const char *e = getenv("RC_SHOT_MS"); if (e && atoi(e) > 0) every = (uint32_t)atoi(e); }
     if (!dir || SDL_GetTicks() < next) return;
     next = SDL_GetTicks() + every;
-    SDL_Surface *sf = SDL_CreateRGBSurfaceWithFormatFrom(g_shown, 640, 480, 32, 640 * 4, SDL_PIXELFORMAT_ARGB8888);
+    SDL_Surface *sf = SDL_CreateRGBSurfaceWithFormatFrom(g_shown, 640, SCR_H, 32, 640 * 4, SDL_PIXELFORMAT_ARGB8888);
     if (!sf) return;
     char p[1100]; snprintf(p, sizeof p, "%s/%04d.bmp", dir, n++);
     SDL_SaveBMP(sf, p);
@@ -196,20 +198,20 @@ static uint32_t rc_fast(void) {
 /* Switch: the picture is placed by hand (centred, 4:3) from the real output size; SDL's logical
    size gave a shifted, cropped picture there.  Elsewhere SDL's logical size does it. */
 #ifdef __SWITCH__
-static SDL_Rect g_dst = { 0, 0, 640, 480 };
+static SDL_Rect g_dst = { 0, 0, 640, SCR_H };
 static void layout(void) {
-    int ow = 640, oh = 480;
+    int ow = 640, oh = SCR_H;
     SDL_GetRendererOutputSize(g_ren, &ow, &oh);
     if (ow < 1 || oh < 1) return;
     int sc = ov_scale_mode();   /* 0 smooth, 1 sharp, 2 integer */
     int w, h;
-    if (sc == 2 && ow >= 640 && oh >= 480) { int k = ow / 640 < oh / 480 ? ow / 640 : oh / 480; w = 640 * k; h = 480 * k; }
-    else if (ow * 480 >= oh * 640) { h = oh; w = oh * 640 / 480; }
-    else { w = ow; h = ow * 480 / 640; }
+    if (sc == 2 && ow >= 640 && oh >= SCR_H) { int k = ow / 640 < oh / SCR_H ? ow / 640 : oh / SCR_H; w = 640 * k; h = SCR_H * k; }
+    else if (ow * SCR_H >= oh * 640) { h = oh; w = oh * 640 / SCR_H; }
+    else { w = ow; h = ow * SCR_H / 640; }
     g_dst.x = (ow - w) / 2; g_dst.y = (oh - h) / 2; g_dst.w = w; g_dst.h = h;
 }
 static uint32_t to_game(int x, int y) {
-    int gx = (x - g_dst.x) * 640 / g_dst.w, gy = (y - g_dst.y) * 480 / g_dst.h;
+    int gx = (x - g_dst.x) * 640 / g_dst.w, gy = (y - g_dst.y) * SCR_H / g_dst.h;
     if (gx < 0) gx = 0;
     if (gx > 639) gx = 639;
     if (gy < 0) gy = 0;
@@ -227,7 +229,7 @@ static int g_dirty;                        /* painted since the last present */
 static uint64_t g_shown_at;                /* when the last present came back */
 static void present(void) {
     uint32_t h = 2166136261u;
-    for (int i = 0; i < 640 * 480; i += 7) h = (h ^ g_fb[i]) * 16777619u;
+    for (int i = 0; i < 640 * SCR_H; i += 7) h = (h ^ g_fb[i]) * 16777619u;
     if (h != g_fb_hash) { g_fb_hash = h; g_fb_changed = SDL_GetTicks(); }
     g_dirty = 0;
     memcpy(g_shown, g_fb, sizeof g_shown);
@@ -235,8 +237,8 @@ static void present(void) {
     if (luma < 0) luma = getenv("RC_LUMA") != NULL;
     if (luma) {
         uint64_t s = 0;
-        for (int i = 0; i < 640 * 480; i += 5) { uint32_t c = g_fb[i]; s += ((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) / 10; }
-        fprintf(stderr, "[luma] %u %.2f\n", SDL_GetTicks(), (double)s / (640 * 480 / 5));
+        for (int i = 0; i < 640 * SCR_H; i += 5) { uint32_t c = g_fb[i]; s += ((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) / 10; }
+        fprintf(stderr, "[luma] %u %.2f\n", SDL_GetTicks(), (double)s / (640 * SCR_H / 5));
     }
     ov_draw(g_shown);
     shots();
@@ -279,6 +281,7 @@ static int vk_of(SDL_Keycode k) {
 static uint32_t g_wave_hdr;      /* WAVEHDR being played */
 static uint32_t g_wave_cb;       /* window that hears MM_WOM_DONE */
 static int16_t *g_wave_pcm;
+static uint32_t g_wave_rate = 11025;
 static void wave_done(void) {
     if (!g_wave_hdr) return;
     uint32_t h = g_wave_hdr;
@@ -466,7 +469,7 @@ static FILE *open_game_file(const char *name, int write, int create, char **save
 /* ---- GDI: DIB to the window ---- */
 /* The palette of the display changed: what is on it changes colour at once. */
 static void recolour(void) {
-    for (int i = 0; i < 640 * 480; i++) g_fb[i] = g_hwpal[g_idx[i]];
+    for (int i = 0; i < 640 * SCR_H; i++) g_fb[i] = g_hwpal[g_idx[i]];
     show();
 }
 
@@ -699,18 +702,38 @@ static void run_messages(void) {
 /* The game's loops wait by asking for the time or the keys over and over: the messages go out once a ms,
  * and the processor rests when nothing else happens. */
 static void turn(void) {
+#ifndef LVNSX
     static uint32_t last, asked;
     uint32_t now = SDL_GetTicks();
     if (now != last) { last = now; asked = 0; run_messages(); }
     else if (++asked > 20) { asked = 0; SDL_Delay(1); }
+#endif
 }
 
+#ifdef LVNSX
+/* ---- the settings ----
+ * The dialog MAX_DIALOG's check boxes and the program's variables they stand for (0x40dee0).  A choice in the
+ * port's menu opens the dialog as the program's own menu does, changes the box and presses OK. */
+static const struct { uint32_t id, var; } k_checks[] = {
+    { 1003, 0x41c844u }, { 1002, 0x41c64cu }, { 1005, 0x41c644u } };   /* CD music, sounds, pointer goes to the choice */
+static uint32_t g_check[8], g_flip;
+int  rc_menu(void) { return 101; }
+int  rc_menu_checked(int id) {
+    for (int i = 0; i < 3; i++) if (k_checks[i].id == (uint32_t)id) return RD(k_checks[i].var, 2) == 1;
+    return 0;
+}
+void rc_command(int id) {
+    if (id >= 1000 && id < 1008) { g_flip = (uint32_t)id; id = 40020; }
+    post(0x111, (uint32_t)id, 0);
+}
+#else
 /* ---- the menu bar ---- */
 static int g_menu = 101;                                      /* 101 the program, 102 the card game, 103 the race */
 static uint8_t g_menu_checked[16] = { [4] = 1, [5] = 1 };    /* 40004 sound effects, 40005 music, 40007 points */
 int  rc_menu(void) { return g_menu; }
 int  rc_menu_checked(int id) { return id >= 40000 && id < 40016 && g_menu_checked[id - 40000]; }
 void rc_command(int id) { post(0x111, (uint32_t)id, 0); }
+#endif
 
 /* ---- the shims ---- */
 static void ret(int i, uint32_t v) { eax = v; esp += 4u + 4u * (uint32_t)k_api[i].nargs; }
@@ -809,7 +832,7 @@ void x86_api(int i) {
     /* registry */
     case API_GetDeviceCaps:
         switch (ARG(1)) {
-        case 8: r = 640; break; case 10: r = 480; break;    /* HORZRES, VERTRES */
+        case 8: r = 640; break; case 10: r = SCR_H; break;    /* HORZRES, VERTRES */
         case 12: r = 8; break; case 14: r = 1; break;       /* BITSPIXEL, PLANES: the 256 colours the program asks for */
         case 38: r = 0x7f99; break;                          /* RASTERCAPS with RC_PALETTE */
         case 104: r = 256; break; case 106: r = 20; break; case 108: r = 18; break;
@@ -896,7 +919,7 @@ void x86_api(int i) {
         if (o) { memcpy(g_hwpal, o->pal, sizeof g_hwpal); recolour(); }
         r = 256; break;
     }
-    case API_GetDC: case API_BeginPaint: r = HDC_WIN; if (i == API_BeginPaint) { g_invalid = 0; mem_set(ARG(1), 0, 64); WR(ARG(1), 4, HDC_WIN); WR(ARG(1) + 16, 4, 640); WR(ARG(1) + 20, 4, 480); } break;
+    case API_GetDC: case API_BeginPaint: r = HDC_WIN; if (i == API_BeginPaint) { g_invalid = 0; mem_set(ARG(1), 0, 64); WR(ARG(1), 4, HDC_WIN); WR(ARG(1) + 16, 4, 640); WR(ARG(1) + 20, 4, SCR_H); } break;
     case API_ReleaseDC: case API_EndPaint: r = 1; break;
     case API_StretchDIBits: {
         /* hdc, xD, yD, wD, hD, xS, yS, wS, hS, bits, bmi, usage, rop: yS counts from the bottom */
@@ -934,7 +957,7 @@ void x86_api(int i) {
             g_client_w = cx - g_adj_w; g_client_h = cy - g_adj_h;   /* without the frame */
             if (getenv("RC_TRACE")) fprintf(stderr, "[win] window %dx%d -> client %dx%d\n", cx, cy, g_client_w, g_client_h);
             if (g_client_w < 1) g_client_w = 640;
-            if (g_client_h < 1) g_client_h = 480;
+            if (g_client_h < 1) g_client_h = SCR_H;
             send(0x05, 0, ((uint32_t)g_client_h << 16) | (uint32_t)g_client_w);
         }
         r = 1; break;
@@ -946,13 +969,19 @@ void x86_api(int i) {
     case API_GetStockObject: r = 0x00b00011u; break;
     case API_SetSysColors: r = 1; break;
     case API_GetSysColor: r = 0xc0c0c0u; break;
-    case API_DefWindowProcA: r = 0; break;
+    case API_DefWindowProcA:
+#ifdef LVNSX
+        if (ARG(1) == 0x10) send(2, 0, 0);   /* WM_CLOSE: WM_DESTROY, where the program ends */
+#endif
+        r = 0; break;
     /* menus: the handle is the resource's number; overlay.c shows the items that matter */
     case API_LoadMenuA: r = ARG(1); break;
+#ifndef LVNSX
     case API_SetMenu: g_menu = (int)ARG(1); r = 1; break;
-    case API_GetMenu: r = (uint32_t)g_menu; break;
     case API_ModifyMenuA: if (ARG(1) - 40000u < 16u) g_menu_checked[ARG(1) - 40000u] = (ARG(2) & 8u) != 0; r = 1; break;
     case API_GetMenuState: r = rc_menu_checked((int)ARG(1)) ? 8u : 0; break;
+#endif
+    case API_GetMenu: r = (uint32_t)rc_menu(); break;
     case API_DialogBoxParamA: {
         /* A modal dialog run the way a player who just presses Enter would:
            WM_INITDIALOG, then the default button (IDOK) */
@@ -960,6 +989,9 @@ void x86_api(int i) {
         g_dlg_ended = 0; g_dlg_result = 0; g_lb_n = 0; g_lb_sel = -1;
         uint32_t a[4] = { HWND_DLG, 0x110, 0, lp };
         rc_callback(proc, 4, a);
+#ifdef LVNSX
+        if (g_flip) { g_check[g_flip & 7] ^= 1; g_flip = 0; }
+#endif
         if (!g_dlg_ended) { uint32_t c[4] = { HWND_DLG, 0x111, 1, 0 }; rc_callback(proc, 4, c); }
         r = g_dlg_ended ? g_dlg_result : 1;
         break;
@@ -968,6 +1000,10 @@ void x86_api(int i) {
     case API_SendDlgItemMessageA:
         /* the dialog's list box */
         switch (ARG(2)) {
+#ifdef LVNSX
+        case 0xf0: r = g_check[ARG(1) & 7]; break;                               /* BM_GETCHECK */
+        case 0xf1: g_check[ARG(1) & 7] = ARG(3); r = 0; break;                    /* BM_SETCHECK */
+#endif
         case 0x180: r = g_lb_n < 64 ? (uint32_t)g_lb_n++ : 0xffffffffu; break;   /* LB_ADDSTRING */
         case 0x184: g_lb_n = 0; g_lb_sel = -1; r = 0; break;                      /* LB_RESETCONTENT */
         case 0x186: g_lb_sel = (int)ARG(3); r = 0; break;                         /* LB_SETCURSEL */
@@ -984,7 +1020,19 @@ void x86_api(int i) {
     /* messages */
     case API_PostMessageA: post(ARG(1), ARG(2), ARG(3)); r = 1; break;
     case API_PostQuitMessage: post(0x12, ARG(0), 0); r = 0; break;
-    case API_PeekMessageA: pump(); r = (uint32_t)take(ARG(0), (ARG(4) & 1u) != 0); break;
+    case API_PeekMessageA:
+#ifdef LVNSX
+        /* what its waits call over and over; the processor rests when nothing came */
+        if (g_qh == g_qt && !g_invalid) {
+            static uint32_t last, asked;
+            uint32_t now = SDL_GetTicks();
+            if (now != last) { last = now; asked = 0; pump(); }
+            else if (++asked > 4) { asked = 0; SDL_Delay(1); }
+        }
+#else
+        pump();
+#endif
+        r = (uint32_t)take(ARG(0), (ARG(4) & 1u) != 0); break;
     case API_GetMessageA:
         if (g_thread_fn) { uint32_t f = g_thread_fn; g_thread_fn = 0; rc_callback(f, 1, &g_thread_arg); }
         for (;;) {
@@ -996,7 +1044,11 @@ void x86_api(int i) {
     case API_TranslateMessage: r = 0; break;
     case API_DispatchMessageA: r = dispatch(ARG(0)); break;
     case API_GetKeyboardState: mem_put(ARG(0), g_keys_seen, 256); r = 1; break;
-    case API_GetAsyncKeyState: r = g_keys[ARG(0) & 255] & 0x80 ? 0x8000u : 0; break;
+    case API_GetAsyncKeyState:
+#ifdef LVNSX   /* read after every message (0x40bd20): as of that message, or a quick press is lost */
+        r = g_keys_seen[ARG(0) & 255] & 0x80 ? 0x8000u : 0; break;
+#endif
+        r = g_keys[ARG(0) & 255] & 0x80 ? 0x8000u : 0; break;
     case API_GetInputState: run_messages(); r = g_keys[0x0d] >> 7 | g_keys[1] >> 7; break;
     case API_PointerInUse: r = (uint32_t)g_pointer_used; break;
     case API_ClientToScreen: r = 1; break;
@@ -1006,6 +1058,7 @@ void x86_api(int i) {
         if (ARG(5) & 1u) { r = 0; break; }   /* WAVE_FORMAT_QUERY */
         if (ARG(0)) WR(ARG(0), 4, H_BASE);
         if (trace) { uint32_t f = ARG(2); fprintf(stderr, "[wave] format %u, %u ch, %u Hz, %u bits\n", RD(f, 2), RD(f + 2, 2), RD(f + 4, 4), RD(f + 14, 2)); }
+        g_wave_rate = RD(ARG(2) + 4, 4);
         g_wave_cb = ((ARG(5) & 0x70000u) == 0x10000u) ? ARG(3) : 0;
         r = 0; break;
     case API_waveOutClose: audio_se_stop(); g_wave_hdr = 0; r = 0; break;
@@ -1016,7 +1069,17 @@ void x86_api(int i) {
         if (trace) fprintf(stderr, "[wave] write %u bytes, flags %x, loops %u, at %u ms\n", len, fl, loops, SDL_GetTicks());
         audio_se_stop();
         free(g_wave_pcm);
-        uint32_t ns = len / 2;                      /* 16 bit, 11025 Hz: twice for the mixer's 22050 */
+        uint32_t ns = len / 2;                      /* 16 bit */
+        if (g_wave_rate == 22050) {                 /* the mixer's own rate */
+            uint8_t *copy = (uint8_t *)malloc(len + 2);
+            if (!copy) { r = 7; break; }
+            mem_get(copy, data, len);
+            audio_se_load((const int16_t *)(void *)copy, ns);
+            free(copy);
+            g_wave_pcm = NULL;
+            goto loaded;
+        }
+                                                    /* 11025 Hz: twice for the mixer's 22050 */
         g_wave_pcm = (int16_t *)malloc(ns * 4 + 4);
         if (!g_wave_pcm) { r = 7; break; }
         for (uint32_t k = 0; k < ns; k++) {
@@ -1024,6 +1087,7 @@ void x86_api(int i) {
             g_wave_pcm[2 * k] = (int16_t)s0; g_wave_pcm[2 * k + 1] = (int16_t)((s0 + s1) / 2);
         }
         audio_se_load(g_wave_pcm, ns * 2);
+    loaded:
         audio_se_play(!(fl & 4u) ? 1 : loops == 0xffffffffu ? 0 : loops ? (int)loops : 1, 0);
         g_wave_hdr = h;
         WR(h + 16, 4, (fl | 0x10u) & ~1u);   /* WHDR_INQUEUE */
@@ -1032,6 +1096,93 @@ void x86_api(int i) {
     case API_waveOutPause: case API_waveOutRestart: r = 0; break;   /* never called */
     case API_waveOutReset: audio_se_stop(); wave_done(); r = 0; break;
     case API_mciSendCommandA: r = mci(ARG(0), ARG(1), ARG(2), ARG(3)); break;
+#ifdef LVNSX
+    /* ---- what only LVNSX.EXE calls ---- */
+    /* the C runtime's start and end */
+    case API_GetVersion: r = 0xc0000004u; break;   /* Windows 95 */
+    case API_GetCommandLineA: {
+        static uint32_t s; if (!s) { s = heap_alloc(32, 1); mem_put(s, EXE_NAME, sizeof EXE_NAME); }
+        r = s; break;
+    }
+    case API_GetEnvironmentStringsW: r = 0; break;   /* not on Windows 95: the runtime falls back to the A form */
+    case API_GetEnvironmentStrings: { static uint32_t s; if (!s) s = heap_alloc(16, 1); r = s; break; }
+    case API_FreeEnvironmentStringsA: case API_FreeEnvironmentStringsW: r = 1; break;
+    case API_GetModuleHandleA: r = ARG(0) ? 0 : RC_IMG_VA; break;
+    case API_GetModuleFileNameA: {
+        const char *p = FAKE_DIR EXE_NAME;
+        uint32_t n = (uint32_t)strlen(p), cap = ARG(2);
+        if (n + 1 > cap) n = cap ? cap - 1 : 0;
+        mem_put(ARG(1), p, n); WR(ARG(1) + n, 1, 0);
+        r = n; break;
+    }
+    case API_GetStartupInfoA: mem_set(ARG(0), 0, 68); WR(ARG(0), 4, 68); break;
+    case API_GetStdHandle: r = 0xffffffffu; break;
+    case API_GetFileType: r = 0; break;
+    case API_SetHandleCount: r = ARG(0); break;
+    case API_GetACP: case API_GetOEMCP: r = 932; break;
+    case API_GetCPInfo: {
+        uint32_t p = ARG(1);
+        mem_set(p, 0, 20);
+        WR(p, 4, 2); WR(p + 4, 1, '?');
+        WR(p + 6, 1, 0x81); WR(p + 7, 1, 0x9f); WR(p + 8, 1, 0xe0); WR(p + 9, 1, 0xfc);
+        r = 1; break;
+    }
+    case API_WideCharToMultiByte: r = 0; break;
+    case API_GetCurrentProcess: r = 0xffffffffu; break;
+    case API_TerminateProcess: case API_ExitProcess: audio_quit(); rc_win32_quit(); exit(0);
+    case API_UnhandledExceptionFilter: case API_RtlUnwind: case API_GetProcAddress: case API_LoadLibraryA: r = 0; break;
+    case API_WriteFile: {
+        char buf[512]; uint32_t n = ARG(2), k = n < sizeof buf - 1 ? n : (uint32_t)sizeof buf - 1;
+        mem_get(buf, ARG(1), k); buf[k] = 0;
+        fputs(buf, stderr);
+        if (ARG(3)) WR(ARG(3), 4, n);
+        r = 1; break;
+    }
+    case API_HeapCreate: r = h_new(H_HEAP); break;
+    case API_HeapAlloc: r = heap_alloc(ARG(2), 1); break;
+    case API_HeapFree: heap_free(ARG(2)); r = 1; break;
+    /* memory */
+    case API_LocalAlloc: r = heap_alloc(ARG(1), 1); break;
+    case API_LocalLock: case API_GlobalWire: r = ARG(0); break;
+    case API_LocalUnlock: case API_GlobalUnWire: r = 0; break;
+    case API_LocalFree: heap_free(ARG(0)); r = 0; break;
+    /* files, time */
+    case API_GetCurrentDirectoryA: {
+        uint32_t n = sizeof(FAKE_DIR) - 2;           /* without the last backslash */
+        if (ARG(0) > n) { mem_put(ARG(1), FAKE_DIR, n); WR(ARG(1) + n, 1, 0); }
+        r = n; break;
+    }
+    case API_GetLocalTime: {                         /* the date in a saved game */
+        time_t t = time(NULL); struct tm *u = localtime(&t);
+        uint16_t st[8] = { (uint16_t)(u->tm_year + 1900), (uint16_t)(u->tm_mon + 1), (uint16_t)u->tm_wday, (uint16_t)u->tm_mday,
+                           (uint16_t)u->tm_hour, (uint16_t)u->tm_min, (uint16_t)u->tm_sec, 0 };
+        mem_put(ARG(0), st, 16); break;
+    }
+    /* the window: always 640 x 400, never an icon nor the full screen */
+    case API_IsIconic: case API_IsZoomed: r = 0; break;
+    case API_ShowWindow: send(0x05, 0, ((uint32_t)SCR_H << 16) | 640u); send(0x06, 1, 0); g_invalid = 1; r = 0; break;
+    case API_GetFocus: r = HWND_MAIN; break;
+    case API_AdjustWindowRect: case API_MoveWindow: case API_DrawMenuBar: r = 1; break;
+    case API_EnableMenuItem: case API_CheckMenuItem: r = 0; break;
+    case API_EnumDisplaySettingsA: r = 0; break;     /* no other modes: "Full Screen" stays grey */
+    case API_ChangeDisplaySettingsA: case API_ExitWindowsEx: r = 0; break;
+    case API_InvalidateRect: g_invalid = 1; r = 1; break;
+    case API_SendMessageA: r = send(ARG(1), ARG(2), ARG(3)); break;
+    /* drawing */
+    case API_GetWindowDC: r = HDC_WIN; break;
+    case API_UpdateColors: recolour(); r = 1; break;
+    case API_SetDIBitsToDevice:
+        /* hdc, xD, yD, w, h, xS, yS, first line, lines, bits, bmi, usage */
+        blit_dib((int)ARG(1), (int)ARG(2), (int)ARG(3), (int)ARG(4), (int)ARG(5), (int)ARG(6), (int)ARG(3), (int)ARG(4), ARG(9), ARG(10));
+        r = ARG(8); break;
+    case API_PatBlt: r = 1; break;                   /* only for the borders of the full screen */
+    /* sound */
+    case API_auxGetNumDevs: r = 1; break;
+    case API_auxGetDevCapsA: { uint32_t p = ARG(1); mem_set(p, 0, ARG(2)); WR(p + 40, 2, 1); WR(p + 44, 4, 3); r = 0; break; }   /* AUXCAPS_VOLUME, LRVOLUME: it fades */
+    case API_auxGetVolume: case API_waveOutGetVolume: if (ARG(1)) WR(ARG(1), 4, 0xffffffffu); r = 0; break;
+    case API_auxSetVolume: audio_music_set_volume((int)(((ARG(1) & 0xffffu) + 255u) >> 8)); r = 0; break;
+    case API_waveOutSetVolume: audio_se_set_volume((int)(((ARG(1) & 0xffffu) + 255u) >> 8)); r = 0; break;
+#endif
     default:
         fprintf(stderr, "[win] %s not done\n", k_api[i].name);
         r = 0; break;
@@ -1047,10 +1198,10 @@ int rc_win32_init(const char *game_dir, const char *save_dir, int scale) {
     rc_save_recover();
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER) != 0) return -1;
 #ifdef __SWITCH__
-    g_win = SDL_CreateWindow("SAORIN.EXE", 0, 0, 1280, 720, SDL_WINDOW_FULLSCREEN);
+    g_win = SDL_CreateWindow(EXE_NAME, 0, 0, 1280, 720, SDL_WINDOW_FULLSCREEN);
     (void)scale;
 #else
-    g_win = SDL_CreateWindow("SAORIN.EXE", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 640 * scale, 480 * scale, SDL_WINDOW_RESIZABLE);
+    g_win = SDL_CreateWindow(EXE_NAME, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 640 * scale, SCR_H * scale, SDL_WINDOW_RESIZABLE);
 #endif
     if (!g_win) return -1;
 #ifdef __SWITCH__
@@ -1061,9 +1212,9 @@ int rc_win32_init(const char *game_dir, const char *save_dir, int scale) {
 #endif
     if (!g_ren) return -1;
 #ifndef __SWITCH__
-    SDL_RenderSetLogicalSize(g_ren, 640, 480);
+    SDL_RenderSetLogicalSize(g_ren, 640, SCR_H);
 #endif
-    g_tex = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 640, 480);
+    g_tex = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 640, SCR_H);
     if (!g_tex) return -1;
     rc_mkdir(g_save_dir);
     return 0;

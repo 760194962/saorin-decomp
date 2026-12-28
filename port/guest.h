@@ -1,13 +1,21 @@
-/* The 32-bit memory the program runs on (see tools/port.py).
+/* The 32-bit memory the program runs on (see tools/port.py; for LVNSX.EXE, recomp_rt.h).
  *   0x00100000 .. 0x00200000  stack
- *   0x00400000 .. +0x80000    the image of SAORIN.EXE, loaded from the user's own file: only its data is used
- *   0x00480000 ..             the string constants of the decompiled sources
+ *   0x00400000 .. +0x80000    the image of the exe, loaded from the user's own file: only its data is used
+ *   0x00480000 ..             the string constants of the decompiled sources (SAORIN.EXE)
  *   0x10000000 .. +HEAP       heap (GlobalAlloc) */
 #ifndef GUEST_H
 #define GUEST_H
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+
+#ifdef LVNSX
+#define EXE_NAME "LVNSX.EXE"
+#define SCR_H 400              /* the picture is 640 x SCR_H */
+#else
+#define EXE_NAME "SAORIN.EXE"
+#define SCR_H 480
+#endif
 
 #define RC_STK_LO   0x00100000u
 #define RC_STK_TOP  0x00200000u
@@ -48,7 +56,7 @@ int      rc_load_image(const uint8_t *pe, size_t len, char *err, size_t errlen);
 uint32_t rc_callback(uint32_t fn, int n, const uint32_t *args);   /* calls the program by address, as Windows does */
 int32_t  s_strcmp(uint32_t a, uint32_t b);
 
-/* written by tools/port.py */
+/* written by tools/port.py; for LVNSX.EXE in rt.c */
 int guest_call(uint32_t fn);
 extern const uint8_t k_strings[];
 extern const uint32_t k_strings_size;

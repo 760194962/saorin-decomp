@@ -1,15 +1,21 @@
 /* The controller, turned into the keys and the mouse the program reads (input_update in match/input.c):
  *   arrows              the d-pad
  *   Enter               A           (the left button counts as Enter too)
- *   Backspace           B           (as the right button)
+ *   Backspace           B           (as the right button; LVNSX.EXE reads Escape)
  * The left stick is the pointer, drawn here since the Switch has no cursor; while it is out A and B are the
  * mouse buttons.  A finger is the mouse (SDL does that).
  * The window's menu bar has no place here: - or + (F1 on a keyboard) opens its items as a list. */
 #include "overlay.h"
+#include "guest.h"
 #include "font.h"
 #include <string.h>
 
-enum { VK_OK = 0x0d, VK_CANCEL = 0x08, VK_LEFT_ = 0x25, VK_UP_ = 0x26, VK_RIGHT_ = 0x27, VK_DOWN_ = 0x28 };
+#ifdef LVNSX
+#define CANCEL_KEY 0x1b
+#else
+#define CANCEL_KEY 0x08
+#endif
+enum { VK_OK = 0x0d, VK_CANCEL = CANCEL_KEY, VK_LEFT_ = 0x25, VK_UP_ = 0x26, VK_RIGHT_ = 0x27, VK_DOWN_ = 0x28 };
 
 static SDL_GameController *s_ctl;
 static uint8_t s_held[256];      /* 1: as a key, 2: as a mouse button */
@@ -20,6 +26,18 @@ static char s_notice[96];
 static uint32_t s_notice_until;
 
 /* ---- the menu ---- */
+#ifdef LVNSX
+/* names as in the exe's menu MAX_MENU and its dialog MAX_DIALOG; 1003.. are the dialog's check boxes */
+static const struct { int id, menus; const char *name; } k_items[] = {
+    { 1003,  1, "音楽演奏" },
+    { 1002,  1, "ＰＣＭ演奏" },
+    { 1005,  1, "マウス移動" },
+    { 1,     1, "画面の拡大" },
+    { 40050, 1, "終了" },
+    { 0,     1, "メニューを閉じる" },
+};
+#define IS_CHECK(id) ((id) >= 1000 && (id) < 1010)
+#else
 /* names as in the exe's own menus (resources 101, 102, 103) */
 static const struct { int id, menus; const char *name; } k_items[] = {   /* menus: 1 the program, 2 card game, 4 race */
     { 40004, 7, "効果音" },
@@ -32,6 +50,8 @@ static const struct { int id, menus; const char *name; } k_items[] = {   /* menu
     { 40003, 7, "ゲームを終了する" },
     { 0,     7, "メニューを閉じる" },
 };
+#define IS_CHECK(id) ((id) == 40004 || (id) == 40005 || (id) == 40007)
+#endif
 static int s_open, s_sel;
 static int items(int *out) {
     int n = 0, bit = 1 << (rc_menu() - 101);
@@ -46,7 +66,7 @@ static void choose(void) {
     int id = k_items[it[s_sel]].id;
     if (id == 1) { s_scale = (s_scale + 1) % 3; rc_apply_video(); return; }
     if (id) rc_command(id);
-    if (id != 40004 && id != 40005 && id != 40007) s_open = 0;
+    if (!IS_CHECK(id)) s_open = 0;
 }
 static void menu_key(int vk) {
     int it[16], n = items(it);
@@ -92,13 +112,13 @@ void ov_tick(void) {
     if (dt > 50) dt = 50;
     int mx, my; rc_mouse_get(&mx, &my);
     if (!s_pointer || mx != (int)fx || my != (int)fy) { fx = (float)mx; fy = (float)my; }   /* from where it is now */
-    if (!s_pointer && mx == 0 && my == 0) { fx = 320; fy = 240; }   /* never moved yet */
+    if (!s_pointer && mx == 0 && my == 0) { fx = 320; fy = SCR_H / 2; }   /* never moved yet */
     s_pointer = 1;
     fx += s_ax * 0.42f * (float)dt; fy += s_ay * 0.42f * (float)dt;
     if (fx < 0) fx = 0;
     if (fx > 639) fx = 639;
     if (fy < 0) fy = 0;
-    if (fy > 479) fy = 479;
+    if (fy > SCR_H - 1) fy = SCR_H - 1;
     rc_mouse_move((int)fx, (int)fy);
 }
 
@@ -178,7 +198,7 @@ int ov_event(const SDL_Event *e) {
 static void print(uint32_t *p, int x, int y, uint32_t colour, const char *utf8) {
     char s[160];
     wa_text_from_utf8(s, sizeof s, utf8);
-    wa_text_draw(p, 640, 480, x, y, s, 80, 20, 20, colour, 0xff000000u);
+    wa_text_draw(p, 640, SCR_H, x, y, s, 80, 20, 20, colour, 0xff000000u);
 }
 static void shade(uint32_t *p, int x, int y, int w, int h) {
     for (int j = y; j < y + h; j++)
@@ -193,7 +213,7 @@ static void draw_menu(uint32_t *p) {
         int id = k_items[it[i]].id, y = MY + i * ROW + 5;
         uint32_t c = i == s_sel ? 0xffffe060u : 0xffffffffu;
         print(p, MX, y, c, k_items[it[i]].name);
-        const char *v = id == 1 ? scale[s_scale] : id == 40004 || id == 40005 || id == 40007 ? rc_menu_checked(id) ? "オン" : "オフ" : NULL;
+        const char *v = id == 1 ? scale[s_scale] : IS_CHECK(id) ? rc_menu_checked(id) ? "オン" : "オフ" : NULL;
         if (v) print(p, MX + 210, y, c, v);
     }
 }
@@ -202,7 +222,7 @@ static void draw_pointer(uint32_t *p) {
     for (int r = 0; r < 20; r++)
         for (int c = 0; c <= r * 2 / 3; c++) {
             int x = x0 + c, y = y0 + r;
-            if (x < 0 || x > 639 || y < 0 || y > 479) continue;
+            if (x < 0 || x > 639 || y < 0 || y > SCR_H - 1) continue;
             p[y * 640 + x] = (c == 0 || c == r * 2 / 3 || r == 19) ? 0xff000000u : 0xffffffffu;
         }
 }

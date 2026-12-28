@@ -1,7 +1,7 @@
 # saorin-nx
 
 《さおりんといっしょ!!》（Leaf，1996 Fan Disc）的还原与 Nintendo Switch 移植。先逐字节匹配反编译 `SAORIN.EXE`
-（主程序和小游戏），再把还原出的 C 源码移植过去；`LVNSX.EXE`（附赠剧本）走静态翻译。仓库里没有游戏文件和编译器。
+（主程序和小游戏），再把还原出的 C 源码移植过去；`LVNSX.EXE`（附赠的《雫》剧本）走静态翻译。仓库里没有游戏文件和编译器。
 
 `SAORIN.EXE`：363,008 字节，SHA-1 `67ffe3db5bfa5a286c53f17fe598e191ca28e473`，1996-11-05，Visual C++ 4.1 的 **Debug 版**（`/Od`，增量链接）。
 
@@ -9,7 +9,7 @@
 |---|---|
 | `SAORIN.EXE` 还原 | 356 个函数里 353 个逐字节匹配，3 个差一处写法 |
 | `SAORIN.EXE` 移植 | Linux 上片头、标题、各级菜单、说明书、生ハムレース、神经衰弱、音乐音效、存钱都跑通；奖励图没有测试；Switch 没上过真机 |
-| `LVNSX.EXE` | 没开始 |
+| `LVNSX.EXE` 移植 | Linux 上片头、标题、对话、回想、设置、音乐音效都正常，剧本自动跑到制作名单并回到标题；Switch 没上过真机 |
 
 ## 移植
 
@@ -24,18 +24,27 @@ gcc -O2 -w -fsigned-char -fwrapv -fno-strict-aliasing -Iport -Ibuild/gen $(sdl2-
   port/*.c build/gen/*.c -o build/saorin $(sdl2-config --libs) -lm
 build/saorin --dir <游戏文件夹> --save <存档文件夹>
 ```
-Switch：`make -f Makefile.switch`，或直接用 GitHub Actions 的产物。
+`LVNSX.EXE`（95,744 字节，SHA-1 `3c6ab01c5aefe17adf9380997b0377617fc01791`，1996-10-28）逐条指令翻成了 `lvnsx/exe.c`，
+用的是同一个 `port/`，编译时加 `-DLVNSX`：
+```
+sh tools/lvnsx.sh LVNSX.EXE        # 重新生成 lvnsx/（要没打过补丁的原版，pip install capstone pefile）
+gcc -DLVNSX -O2 -w -fsigned-char -fwrapv -fno-strict-aliasing -Iport $(sdl2-config --cflags) \
+  port/*.c lvnsx/exe.c -o build/lvnsx $(sdl2-config --libs) -lm
+```
+Switch：`make -f Makefile.switch`，再加 `PROGRAM=lvnsx` 做第二个，或直接用 GitHub Actions 的产物（两个都在里面）。
 
-放进 `sdmc:/switch/saorin-nx/`：`saorin-nx.nro`、`SAORIN.EXE`（打过 `_inmm.dll` 音乐补丁的也能用）、全部 `.PAK`。
+放进 `sdmc:/switch/saorin-nx/`：`saorin-nx.nro`、`lvnsx-nx.nro`、`SAORIN.EXE`、`LVNSX.EXE`（打过 `_inmm.dll` 音乐补丁的也能用）、全部 `.PAK`。
 音乐放在其中的 `music/`，名为 `Track02.mp3` 或 `02 Track 2.mp3`；也可以改放整张光盘的 cue/bin。存档写在 `save/`。
 
 | Switch | 键盘 | |
 |---|---|---|
 | 十字键 | 方向键 | 选择 |
 | A | Enter | 确定 |
-| B | Backspace | 取消；赛跑里是减一注 |
+| B | Backspace（LVNSX 是 Esc） | 取消；赛跑里是减一注；LVNSX 里打开游戏菜单 |
 | 左摇杆、触屏 | 鼠标 | 指针；用摇杆时 A、B 是左右键 |
-| ＋ 或 － | F1 | 原来窗口上的菜单：音效、音乐、计分方式、**结束小游戏**等 |
+| ＋ 或 － | F1 | 原来窗口上的菜单：音效、音乐、计分方式、**结束小游戏**等；LVNSX 是音乐、音效、指针跟随选项、终了 |
+
+LVNSX 是短篇，标题和游戏菜单里都没有存档、读档，跑完全程也没写过存档文件。
 
 和原版不同的一处：原版鼠标不在选项上时方向键会失灵（神经衰弱里尤其明显），移植版没在用指针时忽略鼠标位置
 （`port.py` 的 `without_a_mouse`）。

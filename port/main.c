@@ -2,12 +2,21 @@
 #ifdef __SWITCH__
 #include <switch.h>
 #endif
-/* SAORIN.EXE from its decompiled sources (match/, translated by tools/port.py) on the Windows of win32.c.
+/* SAORIN.EXE from its decompiled sources (match/, translated by tools/port.py) on the Windows of win32.c;
+ * with LVNSX defined, the bonus scenario LVNSX.EXE (lvnsx/exe.c, see recomp_rt.h) instead.
  *
  *   saorin --dir <game directory> [--save <dir>] [--font <ttf>] [--scale n]
  *
  * The game directory is only read; what the game writes goes to the save directory. */
+#ifdef LVNSX
+#include "recomp_rt.h"
+#define TITLE "LVNSX"
+#define NEEDS EXE_NAME ", MAXXDATA.PAK and the music folder"
+#else
 #include "game.h"
+#define TITLE "Saorin to Issho"
+#define NEEDS EXE_NAME " and all the .PAK files"
+#endif
 #include "audio.h"
 #include "disc.h"
 #include "font.h"
@@ -68,9 +77,9 @@ static int cannot_start(const char *why, const char *dir) {
     consoleInit(NULL);
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
     padInitializeDefault(&pad);
-    printf("\n  Saorin to Issho cannot start\n\n  %s\n\n", why);
+    printf("\n  " TITLE " cannot start\n\n  %s\n\n", why);
     printf("  Game folder: %s\n", dir);
-    printf("  It needs SAORIN.EXE and all the .PAK files.\n\n  Press + to exit.\n");
+    printf("  It needs " NEEDS ".\n\n  Press + to exit.\n");
     while (appletMainLoop()) {
         padUpdate(&pad);
         if (padGetButtonsDown(&pad) & HidNpadButton_Plus) break;
@@ -103,13 +112,19 @@ int main(int argc, char **argv) {
     {
         char p[1100];
         size_t len = 0;
-        snprintf(p, sizeof p, "%s/%s", dir, "SAORIN.EXE");
+        snprintf(p, sizeof p, "%s/%s", dir, EXE_NAME);
         uint8_t *pe = read_file(p, &len);
         if (pe) { ok = rc_load_image(pe, len, err, sizeof err) == 0; free(pe); }
+#ifdef LVNSX   /* without it the program shows a message box and ends */
+        snprintf(p, sizeof p, "%s/MAXXDATA.PAK", dir);
+        FILE *f = fopen(p, "rb");
+        if (f) fclose(f);
+        else if (ok) { ok = 0; snprintf(err, sizeof err, "MAXXDATA.PAK was not found"); }
+#endif
     }
     if (!ok) {
         char why[300];
-        snprintf(why, sizeof why, "%s (" "SAORIN.EXE" ")", err);
+        snprintf(why, sizeof why, "%s (" EXE_NAME ")", err);
         return cannot_start(why, dir);
     }
 
@@ -134,7 +149,12 @@ int main(int argc, char **argv) {
     }
 
     esp = RC_STK_TOP - 64u;
+#ifdef LVNSX
+    PUSH(0u);
+    x86_dispatch(RC_ENTRY);   /* leaves by ExitProcess */
+#else
     s_WinMain((int32_t)RC_IMG_VA, 0, 0, 10);
+#endif
     audio_quit();
     rc_win32_quit();
     return 0;

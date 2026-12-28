@@ -1,6 +1,7 @@
 #---------------------------------------------------------------------------------
 # Nintendo Switch build (devkitPro / devkitA64 + libnx + switch-sdl2)
-#   make -f Makefile.switch
+#   make -f Makefile.switch                 saorin-nx.nro, from SAORIN.EXE
+#   make -f Makefile.switch PROGRAM=lvnsx   lvnsx-nx.nro, from LVNSX.EXE
 #---------------------------------------------------------------------------------
 .SUFFIXES:
 
@@ -11,18 +12,33 @@ endif
 TOPDIR ?= $(CURDIR)
 include $(DEVKITPRO)/libnx/switch_rules
 
+PROGRAM     ?= saorin
+export PROGRAM
+INCLUDES    := port
+ifeq ($(PROGRAM),lvnsx)
+TARGET      := lvnsx-nx
+BUILD       := build-switch-lvnsx
+DEFINES     := -DLVNSX
+APP_TITLE   := 雫 (LVNSX)
+else
 TARGET      := saorin-nx
 BUILD       := build-switch
-INCLUDES    := port
 APP_TITLE   := さおりんといっしょ!!
+endif
 APP_AUTHOR  := Leaf
 APP_VERSION := 0.1.0
 
 # match/ and src/near/ translated by tools/port.py into $(BUILD)/gen, on the Windows of port/win32.c.
-# Needs python3 with pycparser.
+# Needs python3 with pycparser.  LVNSX.EXE is lvnsx/exe.c, translated beforehand by tools/lvnsx.sh.
 ROOT       := $(if $(filter $(BUILD),$(notdir $(CURDIR))),$(CURDIR)/..,$(CURDIR))
+ifeq ($(PROGRAM),lvnsx)
+GEN_FILES  := exe.c
+GEN_DIR    := $(ROOT)/lvnsx
+else
+GEN_DIR    := gen
 GEN_FILES  := $(notdir $(wildcard $(ROOT)/match/*.c)) \
               $(foreach f,$(notdir $(wildcard $(ROOT)/src/near/*.c)),near_$(shell echo $(f) | cut -c8-)) calls.c
+endif
 PORT_FILES := main.c rt.c win32.c overlay.c disc.c audio.c font.c
 WA_FLAGS   := -w -fsigned-char -fwrapv -fno-strict-aliasing
 
@@ -60,7 +76,9 @@ all: $(BUILD)
 
 $(BUILD):
 	@[ -d $@ ] || mkdir -p $@
+ifneq ($(PROGRAM),lvnsx)
 	@python3 tools/port.py $@/gen
+endif
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile.switch
 
 clean:
@@ -74,7 +92,7 @@ DEPENDS := $(OFILES:.o=.d)
 $(OUTPUT).nro: $(OUTPUT).elf $(OUTPUT).nacp
 $(OUTPUT).elf: $(OFILES)
 
-g_%.o: gen/%.c
+g_%.o: $(GEN_DIR)/%.c
 	@echo $(notdir $<)
 	@$(CC) -MMD -MP -MF $(DEPSDIR)/g_$*.d $(CFLAGS) $(WA_FLAGS) -std=gnu11 -c $< -o $@
 p_%.o: $(ROOT)/port/%.c
