@@ -7,16 +7,24 @@
 
 | | 函数 | 字节 |
 |---|---|---|
-| 已匹配 | 17 | 1,039 |
-| 还没写 | 339 | 133,337 |
+| 已匹配 | 353 | 130,575 |
+| 差一处写法（`src/near/`） | 3 | 2,364 |
 
-没写的合计按函数开头识别，个别开头不同的函数会漏掉或并入前一个。
+游戏自己的代码（0x401DC0–0x42ACCF）就是这 356 个函数，中间没有空隙。`match/` 是整理过的源文件；`src/auto/` 是
+`tools/draft.py` 自动写出的：代码逐字节相同，但函数和变量还是用地址命名（`sub_40a7f9`、`g_45aab0`），结构体写成指针加偏移，
+原来就是内联汇编的部分写成 `__asm`。
 
 ```
 pip install capstone pefile
-python tools/match.py --vc <MSVC410> --exe SAORIN.EXE            # 编译并比较；-d <函数|all> 看差异
+python tools/match.py --vc <MSVC410> --exe SAORIN.EXE            # 编译 match/ 和 src/auto/ 并比较（约 40 秒）；-d <函数|all> 看差异
+python tools/draft.py --vc <MSVC410> --exe SAORIN.EXE 40A7F9     # 从反汇编起草 C；--keep 只留下匹配的
+python tools/order.py 草稿.c                                      # 调整声明顺序，使操作数次序与原版一致
 python tools/asm.py   --exe SAORIN.EXE --todo                    # 没写的函数
 python tools/asm.py   --exe SAORIN.EXE 40A7F9                    # 带名字的反汇编
 ```
-Linux 还需要 `objdump` 和 [wibo](https://github.com/decompals/wibo)（编译时加 `-DWIBO_ENABLE_LTO=OFF`），并设 `WIBO=<路径>`。
+Linux 还需要 `objdump` 和 [wibo](https://github.com/decompals/wibo)，并设 `WIBO=<路径>`；`order.py` 只从环境变量
+`WIBO`、`MSVC410`、`SAORIN_EXE` 读路径。wibo 的编译（ddca376）：装 `gcc-multilib g++-multilib` 和 `pip install libclang==18.1.1`，
+cmake 参数 `-G Ninja -DCMAKE_{C,CXX,ASM}_FLAGS=-m32 -DWIBO_ENABLE_LTO=OFF -DWIBO_ENABLE_FIXTURE_TESTS=OFF -DBUILD_TESTING=OFF
+-DLIBCLANG_LIBRARY=<site-packages>/clang/native/libclang.so`；`WIBO_ENABLE_WINE_DLLS` 要保持 ON，否则 `cl.exe` 报缺 `MSVCRT40.dll`；
+`ld` 不认 `--image-base` 时，把 `CMakeLists.txt` 里的它改成 `-Wl,-Ttext-segment=0x70000000`。
 编译器：`git clone https://github.com/archaic-msvc/msvc410`。

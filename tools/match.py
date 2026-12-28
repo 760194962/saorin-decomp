@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile match/*.c with Visual C++ 4.1 and compare each function with SAORIN.EXE.
+"""Compile match/*.c and src/auto/*.c with Visual C++ 4.1 and compare each function with SAORIN.EXE.
 
   py tools/match.py --vc <MSVC410 dir> --exe <SAORIN.EXE> [--flags "/Od"] [-d NAME] [files...]
 
@@ -9,7 +9,7 @@ right above it. A match means every byte is equal, and every relocated field
 A line  // FLAGS /Od /Gf  in a file replaces the default options for that file.
 Names resolve through symbols/*.csv, src/auto file names and // SYMBOL lines.
 """
-import argparse, csv, functools, glob, os, re, struct, subprocess, sys, tempfile
+import argparse, concurrent.futures, contextlib, csv, functools, glob, io, os, re, struct, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_FLAGS = "/Od"
@@ -254,18 +254,33 @@ def run(files, vc, exe, flags, diff=None, quiet=False, include=None, codes=None)
     return good, total, okbytes
 
 
+def one(job):
+    f, a = job
+    o = io.StringIO()
+    with contextlib.redirect_stdout(o):
+        g, t, n = run([f], a.vc, Exe(a.exe), a.flags, a.diff)
+    return g, t, n, o.getvalue()
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--vc", default=os.environ.get("MSVC410"))
     ap.add_argument("--exe", default=os.environ.get("SAORIN_EXE"))
     ap.add_argument("--flags")
-    ap.add_argument("--dir", default="match")
+    ap.add_argument("--dir", default="match,src/auto")
     ap.add_argument("-d", "--diff", help="show the difference for this function, or all")
     ap.add_argument("files", nargs="*")
     a = ap.parse_args()
     if not a.vc or not a.exe:
         ap.error("need --vc and --exe (or MSVC410 / SAORIN_EXE)")
-    files = a.files or sorted(glob.glob(os.path.join(ROOT, a.dir, "*.c")))
-    g, t, n = run(files, a.vc, Exe(a.exe), a.flags, a.diff)
+    files = a.files or [f for d in a.dir.split(",") for f in sorted(glob.glob(os.path.join(ROOT, d, "*.c")))]
+    if len(files) > 8:
+        with concurrent.futures.ProcessPoolExecutor() as ex:
+            r = list(ex.map(one, [(f, a) for f in files], chunksize=4))
+        g, t, n = [x for q in r for x in q[0]], sum(q[1] for q in r), sum(q[2] for q in r)
+        for q in r:
+            print("".join(l for l in q[3].splitlines(True) if not l.startswith("  OK ")), end="")
+    else:
+        g, t, n = run(files, a.vc, Exe(a.exe), a.flags, a.diff)
     print("%d of %d functions match, %d bytes" % (len(g), t, n))
     sys.exit(len(g) != t)

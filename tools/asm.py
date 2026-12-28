@@ -1,4 +1,4 @@
-"""Disassembly of SAORIN.EXE with the names from symbols/ and match/ filled in.
+"""Disassembly of SAORIN.EXE with the names from symbols/, match/ and src/auto/ filled in.
   python3 tools/asm.py --exe SAORIN.EXE --todo             functions nobody has written yet: address, size
   python3 tools/asm.py --exe SAORIN.EXE 408620 40D9B0 ...  disassemble these
   python3 tools/asm.py --exe SAORIN.EXE --todo 120 260     disassemble unwritten functions of 120-260 bytes
@@ -16,7 +16,7 @@ def names():
     for f in glob.glob(ROOT+'/symbols/*.csv'):
         for r in csv.reader(open(f,encoding='utf-8')):
             if r and r[0].startswith('0x'):N[int(r[0],16)]=r[1]
-    for f in glob.glob(ROOT+'/match/*.c'):
+    for f in glob.glob(ROOT+'/src/auto/*.c')+glob.glob(ROOT+'/match/*.c'):
         t=open(f,encoding='utf-8').read()
         for a,n in re.findall(r'// SYMBOL (0x[0-9A-F]+) (\w+)',t):N[int(a,16)]=n
         for a,n in re.findall(r'// FUNCTION (0x[0-9A-F]+)[^\n]*\n[^\n(]*?(\w+)\(',t):N[int(a,16)]=n;done.add(int(a,16))

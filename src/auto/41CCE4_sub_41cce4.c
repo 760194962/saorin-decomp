@@ -1,0 +1,119 @@
+#include <windows.h>
+
+// SYMBOL 0x4070F9 sub_4070f9
+// SYMBOL 0x409820 sub_409820
+// SYMBOL 0x4098CC sub_4098cc
+// SYMBOL 0x40A770 sub_40a770
+// SYMBOL 0x40EE10 sub_40ee10
+// SYMBOL 0x41B648 sub_41b648
+// SYMBOL 0x41B823 sub_41b823
+// SYMBOL 0x41D836 sub_41d836
+// SYMBOL 0x41D90D sub_41d90d
+// SYMBOL 0x41F7D0 str_printf
+// SYMBOL 0x420B31 sub_420b31
+// SYMBOL 0x423BD0 sub_423bd0
+// SYMBOL 0x424C2C sub_424c2c
+// SYMBOL 0x45A20C g_45a20c
+// SYMBOL 0x45A250 g_45a250
+// SYMBOL 0x45AB74 g_45ab74
+// SYMBOL 0x45ABBC g_45abbc
+// SYMBOL 0x45ABC0 g_45abc0
+
+int sub_4070f9();
+int sub_409820();
+int sub_4098cc();
+int sub_40a770();
+int sub_40ee10();
+int sub_41b648();
+int sub_41b823();
+int sub_41d836();
+int sub_41d90d();
+int str_printf();
+int sub_420b31();
+int sub_423bd0();
+int sub_424c2c();
+extern int g_45a20c;
+extern int g_45a250;
+extern int g_45ab74;
+extern int g_45abbc;
+extern int g_45abc0;
+
+// FUNCTION 0x41CCE4
+int sub_41cce4(void)
+{
+    int p[13];
+    int a;
+    int b;
+    int c;
+
+    g_45ab74 = 11;
+    g_45abbc = 0;
+    g_45a20c = 1;
+    g_45abc0 = 1;
+    g_45a250 = 1;
+    sub_420b31();
+    c = 2;
+    a = 0;
+    b = 10000;
+    while (1) {
+        if (g_45ab74 == 9) {
+            break;
+        }
+        if (b != a) {
+            b = a;
+            str_printf((int)p, "kis%03d.grp", a);
+            sub_41d836("saorin12.pak", (int)p, 0);
+        }
+        c = sub_40ee10(c);
+        sub_40a770();
+        switch (c) {
+        case 0:
+            a--;
+            if (a <= 0) {
+                a = 0;
+                g_45a250 = 1;
+            } else {
+                g_45a250 = 0;
+            }
+            break;
+        case 1:
+            a++;
+            if (a >= 2) {
+                a = 2;
+                g_45a250 = 2;
+            } else {
+                g_45a250 = 0;
+            }
+            break;
+        case 2:
+            sub_4098cc(5);
+            sub_423bd0();
+            sub_424c2c();
+            sub_41b823();
+            a = sub_41d90d(a, "saorin13.pak", "kiz%03d.grp", 3, 1, 0);
+            b = a;
+            if (!a) {
+                g_45a250 = 1;
+            } else if (a == 2) {
+                g_45a250 = 2;
+            } else {
+                g_45a250 = 0;
+            }
+            sub_41b648();
+            str_printf((int)p, "kis%03d.grp", a);
+            sub_41d836("saorin12.pak", (int)p, 0);
+            sub_4098cc(0);
+            sub_40a770();
+            sub_409820(5);
+            break;
+        }
+        if (c == 3) {
+            break;
+        }
+    }
+    sub_4070f9(0);
+    g_45abc0 = 0;
+    g_45a20c = 0;
+    g_45abbc = 1;
+    g_45ab74 = 10;
+}
