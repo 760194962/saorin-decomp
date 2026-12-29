@@ -19,6 +19,30 @@ static int          g_font_owned = 0;
 static stbtt_fontinfo g_font_info;
 static int          g_font_ready = 0;
 
+/* Which face of a font file is ぽぽる, by its table of names (UTF-16 or Shift JIS); -1 none. NEC sold it in a collection too. */
+static uint32_t be32(const uint8_t *b) { return (uint32_t)b[0] << 24 | (uint32_t)b[1] << 16 | (uint32_t)b[2] << 8 | b[3]; }
+static int read_at(FILE *f, uint32_t at, void *to, size_t n) { return fseek(f, (long)at, SEEK_SET) == 0 && fread(to, 1, n, f) == n; }
+static int poporu_face(FILE *f) {
+    static const uint8_t k_u[6] = { 0x30,0x7d,0x30,0x7d,0x30,0x8b }, k_s[6] = { 0x82,0xdb,0x82,0xdb,0x82,0xe9 };
+    static uint8_t names[32768];
+    uint8_t h[16];
+    if (!read_at(f, 0, h, 12)) return -1;
+    int ttc = !memcmp(h, "ttcf", 4), faces = ttc ? (int)(be32(h + 8) & 63) : 1;
+    for (int face = 0; face < faces; face++) {
+        uint32_t at = 0;
+        if (ttc) { if (!read_at(f, 12 + 4 * (uint32_t)face, h, 4)) return -1; at = be32(h); }
+        if (!read_at(f, at, h, 12)) return -1;
+        for (int n = h[4] << 8 | h[5], k = 0; k < n; k++) {
+            if (!read_at(f, at + 12 + 16 * (uint32_t)k, h, 16)) return -1;
+            if (memcmp(h, "name", 4)) continue;
+            size_t got = fseek(f, (long)be32(h + 8), SEEK_SET) == 0 ? fread(names, 1, sizeof names, f) : 0;
+            if (got > be32(h + 12)) got = be32(h + 12);
+            for (size_t b = 0; b + 6 <= got; b++) if (!memcmp(names + b, k_u, 6) || !memcmp(names + b, k_s, 6)) return face;
+            break;
+        }
+    }
+    return -1;
+}
 static int load_font_file(const char *path) {
     FILE *fp = fopen(path, "rb");
     if (!fp) return -1;
@@ -33,11 +57,13 @@ static int load_font_file(const char *path) {
         fclose(fp);
         return -1;
     }
+    int poporu = poporu_face(fp);
     fclose(fp);
 
     /* the original asks for "ＭＳ Ｐゴシック", the third face of msgothic.ttc (the first is the fixed-width MS Gothic) */
     int idx = 0;
     { size_t n = strlen(path); if (n >= 11 && strcasecmp(path + n - 11, "msgothic.ttc") == 0 && stbtt_GetFontOffsetForIndex(buf, 2) >= 0) idx = 2; }
+    if (poporu >= 0) idx = poporu;
     int off = stbtt_GetFontOffsetForIndex(buf, idx);
     if (off < 0 || !stbtt_InitFont(&g_font_info, buf, off) || !stbtt_FindGlyphIndex(&g_font_info, 0x3042)) {   /* no kana: of no use here */
         free(buf);
@@ -46,7 +72,7 @@ static int load_font_file(const char *path) {
     g_font_buf = buf;
     g_font_owned = 1;
     g_font_ready = 1;
-    fprintf(stderr, "[WA-FONT] Loaded TrueType font: %s\n", path);
+    fprintf(stderr, "[WA-FONT] Loaded TrueType font: %s (face %d)\n", path, idx);
     return 0;
 }
 
@@ -482,30 +508,15 @@ void wa_font_scan(const char *dir) {
 int  wa_font_count(void) { return g_fonts_n + 1; }
 const char *wa_font_name(int i) { return i >= 0 && i < g_fonts_n ? g_fonts[i] : ""; }
 int  wa_font_current(void) { return g_fonts_at; }
-/* Looks for ぽぽる, in UTF-16 or Shift JIS, in the first face's table of names. */
 int wa_font_named_poporu(int i) {
-    static const uint8_t k_u[6] = { 0x30,0x7d,0x30,0x7d,0x30,0x8b }, k_s[6] = { 0x82,0xdb,0x82,0xdb,0x82,0xe9 };
     char p[1200];
-    uint8_t h[16], names[32768];
-    int found = 0;
     if (i < 0 || i >= g_fonts_n) return 0;
     snprintf(p, sizeof p, "%s/%s", g_fonts_dir, g_fonts[i]);
     FILE *f = fopen(p, "rb");
     if (!f) return 0;
-#define BE32(b) ((long)((uint32_t)(b)[0] << 24 | (b)[1] << 16 | (b)[2] << 8 | (b)[3]))
-    long at = 0;
-    if (fread(h, 1, 16, f) == 16 && !memcmp(h, "ttcf", 4)) at = BE32(h + 12);
-    if (fseek(f, at, SEEK_SET) == 0 && fread(h, 1, 12, f) == 12)
-        for (int n = h[4] << 8 | h[5]; n > 0 && fread(h, 1, 16, f) == 16; n--) {
-            if (memcmp(h, "name", 4)) continue;
-            size_t got = fseek(f, BE32(h + 8), SEEK_SET) == 0 ? fread(names, 1, sizeof names, f) : 0;
-            if (got > (size_t)(uint32_t)BE32(h + 12)) got = (size_t)(uint32_t)BE32(h + 12);
-            for (size_t k = 0; k + 6 <= got && !found; k++) found = !memcmp(names + k, k_u, 6) || !memcmp(names + k, k_s, 6);
-            break;
-        }
-#undef BE32
+    int face = poporu_face(f);
     fclose(f);
-    return found;
+    return face >= 0;
 }
 /* A file that is no Japanese font is passed over for the next one; the system's comes last. */
 void wa_font_select(int i) {
