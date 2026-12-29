@@ -482,6 +482,31 @@ void wa_font_scan(const char *dir) {
 int  wa_font_count(void) { return g_fonts_n + 1; }
 const char *wa_font_name(int i) { return i >= 0 && i < g_fonts_n ? g_fonts[i] : ""; }
 int  wa_font_current(void) { return g_fonts_at; }
+/* Looks for ぽぽる, in UTF-16 or Shift JIS, in the first face's table of names. */
+int wa_font_named_poporu(int i) {
+    static const uint8_t k_u[6] = { 0x30,0x7d,0x30,0x7d,0x30,0x8b }, k_s[6] = { 0x82,0xdb,0x82,0xdb,0x82,0xe9 };
+    char p[1200];
+    uint8_t h[16], names[32768];
+    int found = 0;
+    if (i < 0 || i >= g_fonts_n) return 0;
+    snprintf(p, sizeof p, "%s/%s", g_fonts_dir, g_fonts[i]);
+    FILE *f = fopen(p, "rb");
+    if (!f) return 0;
+#define BE32(b) ((long)((uint32_t)(b)[0] << 24 | (b)[1] << 16 | (b)[2] << 8 | (b)[3]))
+    long at = 0;
+    if (fread(h, 1, 16, f) == 16 && !memcmp(h, "ttcf", 4)) at = BE32(h + 12);
+    if (fseek(f, at, SEEK_SET) == 0 && fread(h, 1, 12, f) == 12)
+        for (int n = h[4] << 8 | h[5]; n > 0 && fread(h, 1, 16, f) == 16; n--) {
+            if (memcmp(h, "name", 4)) continue;
+            size_t got = fseek(f, BE32(h + 8), SEEK_SET) == 0 ? fread(names, 1, sizeof names, f) : 0;
+            if (got > (size_t)(uint32_t)BE32(h + 12)) got = (size_t)(uint32_t)BE32(h + 12);
+            for (size_t k = 0; k + 6 <= got && !found; k++) found = !memcmp(names + k, k_u, 6) || !memcmp(names + k, k_s, 6);
+            break;
+        }
+#undef BE32
+    fclose(f);
+    return found;
+}
 /* A file that is no Japanese font is passed over for the next one; the system's comes last. */
 void wa_font_select(int i) {
     char p[1200];

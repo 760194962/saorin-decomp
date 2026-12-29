@@ -142,6 +142,7 @@ int main(int argc, char **argv) {
     else {
         static const char *own[] = { "msgothic.ttc", "font.ttc", "font.ttf", NULL };
         int at = wa_font_current();
+        for (int k = wa_font_count() - 2; k >= 0; k--) if (wa_font_named_poporu(k)) at = k;
         for (int i = 0; own[i] && at == wa_font_count() - 1; i++)
             for (int k = 0; k < wa_font_count() - 1; k++) if (!strcasecmp(wa_font_name(k), own[i])) { at = k; break; }
         wa_font_select(at);

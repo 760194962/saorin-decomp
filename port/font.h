@@ -13,6 +13,7 @@ int  wa_font_count(void);
 const char *wa_font_name(int i);
 int  wa_font_current(void);
 void wa_font_select(int i);
+int  wa_font_named_poporu(int i);   /* is it "ＦＡ ぽぽる", the font SAORIN.EXE asks for? by the name inside the file */
 
 /* Draw a single Shift-JIS or ASCII string onto an ARGB8888 framebuffer with 1px drop shadow.
  * Returns final X position. */
