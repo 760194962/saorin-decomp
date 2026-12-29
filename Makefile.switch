@@ -26,7 +26,8 @@ BUILD       := build-switch
 APP_TITLE   := さおりんといっしょ!!
 endif
 APP_AUTHOR  := Leaf
-APP_VERSION := 0.1.0
+# the version of the original programs (LVNSX.EXE says 1.0, SAORIN.EXE none): fixed, not raised with the port
+APP_VERSION := 1.0.0
 
 # match/ translated by tools/port.py into $(BUILD)/gen, on the Windows of port/win32.c.
 # Needs python3 with pycparser.  LVNSX.EXE is lvnsx/exe.c, translated beforehand by tools/lvnsx.sh.
