@@ -140,10 +140,26 @@ def without_a_mouse(text):
     return text[:loop] + "    %s = -1;\n" % seen(m) + text[loop:m.start()] + patch(m) + text[m.end():]
 
 
+def port_only(path, text):
+    """What only the port does in a file (match/ is as the exe is)."""
+    def put(old, new):
+        nonlocal text
+        if text.count(old) != 1:
+            raise Err("%s: %r is not there once" % (path, old))
+        text = text.replace(old, new)
+    name = os.path.basename(path)
+    if name == "leaf_logo.c":     # the slow steps of a 1996 PC filled the tune; now the finished logo waits for its end
+        put("leaf_logo_wait((int)&g, 1000);", "b = LogoWait();\n        leaf_logo_wait((int)&g, b);")
+    elif name == "gallery.c":     # the music room asks for another CD: while it is open the tracks come from there
+        put("    g_cd_mode = 1;\n", "    g_cd_mode = 1;\n    OtherCd(1);\n")
+        put("    g_cd_mode = 0;\n", "    cd_stop(g_hwnd);\n    OtherCd(0);\n    g_cd_mode = 0;\n")
+    return without_a_mouse(text)
+
+
 def load(path, strings, asm):
     """the parsed file; strings become STR(n), assembly blocks ASM(n)"""
     t = open(path, encoding="utf-8").read()
-    t = without_a_mouse(t)
+    t = port_only(path, t)
     addr = {m[2]: int(m[1], 16) for m in re.finditer(r"// FUNCTION 0x(\w+)\n[^\n(]*?(\w+)\(", t)}
     t = re.sub(r'("(?:\\.|[^"\\])*")|//[^\n]*', lambda m: m[1] or "", t)
 

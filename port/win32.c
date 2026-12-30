@@ -224,6 +224,13 @@ static uint32_t to_game(int x, int y) {
 static uint32_t to_game(int x, int y) { return ((uint32_t)(uint16_t)y << 16) | (uint16_t)x; }
 #endif
 
+#ifdef LVNSX
+void rc_press(int button, int x, int y) {
+    if (x >= 0) { g_mouse_lp = ((uint32_t)y << 16) | (uint32_t)x; post(0x200, 0, g_mouse_lp); }
+    post(button == 1 ? 0x201 : 0x204, (uint32_t)button, g_mouse_lp);
+    post(button == 1 ? 0x202 : 0x205, 0, g_mouse_lp);
+}
+#endif
 static uint32_t g_fb_hash, g_fb_changed;   /* when the picture last changed (RC_KEYS "s:") */
 static int g_dirty;                        /* painted since the last present */
 static uint64_t g_shown_at;                /* when the last present came back */
@@ -608,6 +615,9 @@ static uint32_t g_timer_ms, g_timer_at;
 static void pump(void) {
     SDL_Event e;
     ov_tick();
+#ifdef LVNSX
+    lv_poll();
+#endif
     if (g_quit && SDL_GetTicks() - g_quit_at > 3000) {   /* some loops (the manual's) do not look whether the program is to end */
         audio_quit();
         rc_win32_quit();
@@ -1076,6 +1086,11 @@ void x86_api(int i) {
         r = g_keys[ARG(0) & 255] & 0x80 ? 0x8000u : 0; break;
     case API_GetInputState: run_messages(); r = g_keys[0x0d] >> 7 | g_keys[1] >> 7; break;
     case API_PointerInUse: r = (uint32_t)g_pointer_used; break;
+    case API_OtherCd: audio_other_cd((int)ARG(0)); r = 0; break;
+    case API_LogoWait: {   /* how long the finished logo stays: 1 s, or until its tune is over; the track ends in the CD's 2 s of silence */
+        int left = audio_music_remaining_ms() - 2000;
+        r = left > 1000 ? (uint32_t)left : 1000u; break;
+    }
     case API_ClientToScreen: r = 1; break;
     case API_SetCursorPos: rc_mouse_move((int)ARG(0), (int)ARG(1)); r = 1; break;
     /* sound */

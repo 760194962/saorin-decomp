@@ -32,6 +32,7 @@ typedef struct {
 } Disc;
 
 int disc_open(Disc *d, const char *cue_path);   /* 0 = ok */
+int disc_open_dir(Disc *d, const char *dir);    /* the .cue in there; 0 = ok */
 void disc_close(Disc *d);
 
 /* Reads 2048-byte user-data sectors of track 1, counted from its INDEX 01. */

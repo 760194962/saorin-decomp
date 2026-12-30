@@ -8,6 +8,7 @@
 *.sub
 *.wav
 *.mp3
+*.flac
 *.obj
 *.nro
 __pycache__/

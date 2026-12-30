@@ -13,6 +13,7 @@ extern volatile uint32_t x86_fn;   /* the function last entered */
 void x86_bad(uint32_t where);
 #define X86_BAD(a) x86_bad(a)
 void x86_import(uint32_t slot);    /* esp points at the return address; the function pops it and its arguments */
+int rc_hook(uint32_t fn);            /* lvnsx_save.c: 1: the function returns at once */
 void x86_icall(uint32_t target);   /* the same, for a call through a register or memory */
 int  x86_dispatch_any(uint32_t fn);
 void x86_dispatch(uint32_t fn);

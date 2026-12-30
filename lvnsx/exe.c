@@ -1392,6 +1392,7 @@ L_401dad:
 
 static void F_401db0(void) {
     x86_fn = 0x401db0u;
+    if (rc_hook(0x401db0u)) { esp += 4u; return; }
     (void)SUB(RD((uint32_t)(0x41a430u), 1), 0x1u, 1); /* 401db0: cmp byte ptr [0x41a430], 1 */
     eax = (eax & ~(0xffu << 0)) | (((uint32_t)(SBB(((eax >> 0) & 0xffu), ((eax >> 0) & 0xffu), 1)) & 0xffu) << 0); /* 401db7: sbb al, al */
     PUSH(ebx); /* 401db9: push ebx */
@@ -4389,6 +4390,7 @@ L_4044d1:
 
 static void F_404630(void) {
     x86_fn = 0x404630u;
+    if (rc_hook(0x404630u)) { esp += 4u; return; }
     esp = (uint32_t)(SUB(esp, 0xcu, 4)); /* 404630: sub esp, 0xc */
     (void)SUB(RD((uint32_t)(0x41c75au), 2), 0x1u, 2); /* 404633: cmp word ptr [0x41c75a], 1 */
     WR((uint32_t)(esp + 0x8u), 4, 0x0u); /* 40463b: mov dword ptr [esp + 8], 0 */
@@ -13355,6 +13357,7 @@ L_40b472:
 
 static void F_40b480(void) {
     x86_fn = 0x40b480u;
+    if (rc_hook(0x40b480u)) { esp += 4u; return; }
     (void)SUB(RD((uint32_t)(0x41c76cu), 2), 0x1u, 2); /* 40b480: cmp word ptr [0x41c76c], 1 */
     PUSH(ebx); /* 40b488: push ebx */
     PUSH(esi); /* 40b489: push esi */
@@ -17710,6 +17713,7 @@ L_40e780:
 
 static void F_40e7a0(void) {
     x86_fn = 0x40e7a0u;
+    if (rc_hook(0x40e7a0u)) { esp += 4u; return; }
     edx = (edx & 0xffff0000u) | ((uint32_t)(LOG(((edx & 0xffffu)) ^ ((edx & 0xffffu)), 2)) & 0xffffu); /* 40e7a0: xor dx, dx */
     PUSH(ebx); /* 40e7a3: push ebx */
 L_40e7a4:

@@ -20,6 +20,9 @@
 
 #define DR_MP3_IMPLEMENTATION
 #include "third_party/dr_mp3.h"
+#define DR_FLAC_IMPLEMENTATION
+#define DR_FLAC_NO_OGG
+#include "third_party/dr_flac.h"
 
 #ifdef _WIN32
 #define SEEK64(f, o) _fseeki64((f), (long long)(o), SEEK_SET)
@@ -33,6 +36,10 @@
 
 static SDL_AudioDeviceID dev;
 static char music_dir[1024];
+static char ost_dir[1024];             /* the other music CD, if it is there: a cue, or a FLAC or mp3 for each track */
+static Disc ost_disc;
+static int ost_cue;                    /* it is a cue */
+static int ost_in;                     /* it is the one in the drive */
 static const Disc *disc;
 
 typedef struct {
@@ -42,6 +49,8 @@ typedef struct {
     int playing;
     int raw;                            /* CD-DA from the image, else mp3 */
     drmp3 mp3;
+    drflac *flac;                       /* a track of the other CD, if not mp3 */
+    uint64_t fbase;                     /* where it begins in the FLAC */
     FILE *rf;
     uint64_t roff, rstored;             /* byte offset, frames stored in the file */
     uint64_t total, pos, loop_end;
@@ -50,6 +59,7 @@ typedef struct {
 static Src mu = { .track = -1 }, nx = { .track = -1 };
 static int fade_total, fade_left;       /* frames; 0 = no fade */
 static int mu_vol = 256, se_vol = 256;  /* 0..256 (auxSetVolume / waveOutSetVolume) */
+static volatile int port_mu = 10, port_se = 10;
 static int nx_ready;                    /* start nx when the fade ends */
 static int nx_delay;                    /* frames of silence before nx when nothing was playing */
 
@@ -63,20 +73,115 @@ static struct {
 } se;
 
 static void src_close(Src *s) {
-    if (s->track >= 0) { if (s->raw) fclose(s->rf); else drmp3_uninit(&s->mp3); }
+    if (s->track >= 0) { if (s->raw) fclose(s->rf); else if (s->flac) drflac_close(s->flac); else drmp3_uninit(&s->mp3); }
     s->track = -1; s->playing = 0;
 }
 
 static void src_rewind(Src *s) {
-    if (s->raw) SEEK64(s->rf, s->roff); else drmp3_seek_to_pcm_frame(&s->mp3, 0);
+    if (s->raw) SEEK64(s->rf, s->roff); else if (s->flac) drflac_seek_to_pcm_frame(s->flac, s->fbase); else drmp3_seek_to_pcm_frame(&s->mp3, 0);
     s->pos = 0;
+}
+
+/* The number a file of the other CD begins with ("Track01.flac", "01 - Opening.flac"), 0 if it is no track. */
+static int ost_number(const char *name) {
+    const char *dot = strrchr(name, '.');
+    int n = 0;
+    if (!dot || (strcasecmp(dot, ".flac") != 0 && strcasecmp(dot, ".mp3") != 0)) return 0;
+    if (strncasecmp(name, "Track", 5) == 0) name += 5;
+    return sscanf(name, "%2d", &n) == 1 && n > 0 ? n : 0;
+}
+
+/* Where the samples of a WAV begin and how many bytes they are; 0 = 44.1 kHz, 16 bits, stereo */
+static int wav_data(FILE *f, uint32_t *at, uint32_t *size) {
+    uint8_t b[24];
+    uint32_t p = 12;
+    int ok = 0;
+    if (fread(b, 1, 12, f) != 12 || memcmp(b, "RIFF", 4) || memcmp(b + 8, "WAVE", 4)) return -1;
+    while (SEEK64(f, p) == 0 && fread(b, 1, 8, f) == 8) {
+        uint32_t n = b[4] | b[5] << 8 | b[6] << 16 | (uint32_t)b[7] << 24;
+        if (!memcmp(b, "data", 4)) { *at = p + 8; *size = n; return ok ? 0 : -1; }
+        if (!memcmp(b, "fmt ", 4)) {
+            if (n < 16 || fread(b + 8, 1, 16, f) != 16) return -1;
+            ok = b[10] == 2 && (b[12] | b[13] << 8 | b[14] << 16) == RATE && b[22] == 16;
+        }
+        p += 8 + n + (n & 1);
+    }
+    return -1;
+}
+
+/* A track by the cue, in a raw image, a WAV or a FLAC (disc.c counts all of them as raw sectors). */
+static int ost_cue_open(Src *s, int track) {
+    const DiscTrack *t = NULL, *next = NULL;
+    const char *path, *dot;
+    uint64_t off, stored, total;
+    if (disc_audio(&ost_disc, track, &path, &off, &stored, &total) != 0) return -1;
+    for (int i = 0; i < ost_disc.n; i++) if (ost_disc.t[i].num == track) {
+        t = &ost_disc.t[i];
+        if (i + 1 < ost_disc.n && t[1].file == t->file) next = t + 1;
+    }
+    dot = strrchr(path, '.');
+    if (dot && strcasecmp(dot, ".flac") == 0) {
+        if (!(s->flac = drflac_open_file(path, NULL))) return -1;
+        s->fbase = off / 4;
+        if (s->flac->channels > 2 || s->flac->sampleRate != RATE || s->flac->totalPCMFrameCount <= s->fbase) { drflac_close(s->flac); s->flac = NULL; return -1; }
+        s->total = s->flac->totalPCMFrameCount - s->fbase;
+    } else {
+        FILE *f = fopen(path, "rb");
+        if (!f) return -1;
+        if (dot && strcasecmp(dot, ".wav") == 0) {
+            uint32_t at, size;
+            if (wav_data(f, &at, &size) != 0 || size <= off) { fclose(f); return -1; }
+            stored = total = (size - off) / 4;
+            off += at;
+        }
+        setvbuf(f, NULL, _IOFBF, 64 * 1024);
+        s->raw = 1; s->rf = f; s->roff = off; s->rstored = stored; s->total = total;
+    }
+    if (next && (s->flac || total == stored) && s->total > (uint64_t)(next->idx1 - t->idx1) * 588)
+        s->total = (uint64_t)(next->idx1 - t->idx1) * 588;
+    return 0;
+}
+
+static int ost_open(Src *s, int track) {
+    if (ost_cue) return ost_cue_open(s, track);
+    char path[1300] = "";
+    DIR *dp = opendir(ost_dir);
+    struct dirent *de;
+    if (!dp) return -1;
+    while (!path[0] && (de = readdir(dp)) != NULL)
+        if (ost_number(de->d_name) == track) snprintf(path, sizeof path, "%s/%s", ost_dir, de->d_name);
+    closedir(dp);
+    if (!path[0]) return -1;
+    if (strcasecmp(strrchr(path, '.'), ".flac") == 0) {
+        if (!(s->flac = drflac_open_file(path, NULL))) return -1;
+        if (s->flac->channels > 2 || s->flac->sampleRate != RATE) { drflac_close(s->flac); s->flac = NULL; return -1; }
+        s->total = s->flac->totalPCMFrameCount;
+    } else {
+        if (!drmp3_init_file(&s->mp3, path, NULL)) return -1;
+        s->total = drmp3_get_pcm_frame_count(&s->mp3);
+    }
+    return 0;
+}
+
+/* Changes the CD in the drive; without the other one the game's own stays in. */
+void audio_other_cd(int on) {
+    DIR *dp = on ? opendir(ost_dir) : NULL;
+    struct dirent *de;
+    if (ost_cue) disc_close(&ost_disc);
+    ost_in = ost_cue = 0;
+    if (!dp) return;
+    if (disc_open_dir(&ost_disc, ost_dir) == 0) ost_in = ost_cue = 1;
+    while ((de = readdir(dp)) != NULL) if (ost_number(de->d_name)) ost_in = 1;
+    closedir(dp);
 }
 
 /* opens a track without touching the audio thread */
 static int src_open(Src *s, int track, int loop) {
     memset(s, 0, sizeof *s);
     s->track = -1;
-    if (disc) {
+    if (ost_in) {
+        if (ost_open(s, track) != 0) return -1;
+    } else if (disc) {
         const char *path;
         uint64_t off, stored, total;
         if (disc_audio(disc, track, &path, &off, &stored, &total) != 0) return -1;
@@ -131,9 +236,9 @@ static int src_read(Src *s, int16_t *buf, int want) {
         }
     } else {
         static int16_t tmp[4096 * 2];
-        int ch = s->mp3.channels;
+        int ch = s->flac ? s->flac->channels : s->mp3.channels;
         if (want > 4096 / (ch > 2 ? ch : 2) * 2) want = 4096 / (ch > 2 ? ch : 2) * 2;
-        got = (int)drmp3_read_pcm_frames_s16(&s->mp3, want, tmp);
+        got = s->flac ? (int)drflac_read_pcm_frames_s16(s->flac, want, tmp) : (int)drmp3_read_pcm_frames_s16(&s->mp3, want, tmp);
         if (got <= 0) { s->pos = end; return 0; }
         for (int i = 0; i < got; i++) {
             buf[i * 2]     = tmp[i * ch];
@@ -174,7 +279,7 @@ static void mix(void *ud, Uint8 *stream, int bytes) {
                 vol = fade_left * 256 / fade_total;
                 if (fade_left > 0) fade_left--;
             }
-            vol = vol * mu_vol / 256;
+            vol = vol * mu_vol / 256 * port_mu / 10;
             out[(done + i) * 2]     = (int16_t)(buf[i * 2] * vol / 256);
             out[(done + i) * 2 + 1] = (int16_t)(buf[i * 2 + 1] * vol / 256);
         }
@@ -193,7 +298,7 @@ static void mix(void *ud, Uint8 *stream, int bytes) {
             int vol = 256;
             if (se.fadein_total && se.fadein_done < se.fadein_total) vol = se.fadein_done++ * 256 / se.fadein_total;
             if (se.fade_total) { vol = vol * se.fade_left / se.fade_total; if (se.fade_left > 0) se.fade_left--; else { se.playing = 0; break; } }
-            v = v * vol / 256 * se_vol / 256;
+            v = v * vol / 256 * se_vol / 256 * port_se / 10;
             for (int c = 0; c < 2; c++) {
                 int m = out[i * 2 + c] + v;
                 out[i * 2 + c] = (int16_t)(m > 32767 ? 32767 : m < -32768 ? -32768 : m);
@@ -211,6 +316,7 @@ void audio_use_disc(const Disc *d) { disc = d; }
 
 int audio_init(const char *data_dir) {
     snprintf(music_dir, sizeof music_dir, "%s/music", data_dir);
+    snprintf(ost_dir, sizeof ost_dir, "%s/ost", data_dir);
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) return -1;
     SDL_AudioSpec want = {0}, have;
     want.freq = RATE; want.format = AUDIO_S16SYS; want.channels = 2; want.samples = 1024; want.callback = mix;
@@ -229,6 +335,7 @@ void audio_quit(void) {
 
 void audio_music_set_volume(int v) { mu_vol = v < 0 ? 0 : v > 256 ? 256 : v; }
 void audio_se_set_volume(int v) { se_vol = v < 0 ? 0 : v > 256 ? 256 : v; }
+void audio_port_volume(int music, int se) { port_mu = music; port_se = se; }
 
 /* Length of a track in ms (the recompiled exe asks the "CD" for it), -1 if missing. */
 int audio_track_length_ms(int track) {

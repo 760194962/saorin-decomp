@@ -10,7 +10,7 @@
  * The game directory is only read; what the game writes goes to the save directory. */
 #ifdef LVNSX
 #include "recomp_rt.h"
-#define TITLE "LVNSX"
+#define TITLE "Kizuato Bangaihen (LVNSX)"
 #define NEEDS EXE_NAME ", MAXXDATA.PAK and the music folder"
 #else
 #include "game.h"
@@ -43,31 +43,6 @@ static uint8_t *read_file(const char *path, size_t *len) {
 }
 
 static Disc g_disc;
-
-/* A disc image next to the game, whatever it is called: the first .cue by name that has CD audio.
- * Without one the music comes from Track02.mp3 and so on. */
-static int open_cue(const char *dir) {
-    char last[256] = "";
-    for (;;) {
-        char best[256] = "", p[1300];
-        DIR *d = opendir(dir);
-        if (!d) return -1;
-        struct dirent *e;
-        while ((e = readdir(d)) != NULL) {
-            size_t n = strlen(e->d_name);
-            if (n < 5 || n >= sizeof best || strcasecmp(e->d_name + n - 4, ".cue") != 0) continue;
-            if (strcmp(e->d_name, last) > 0 && (!best[0] || strcmp(e->d_name, best) < 0)) strcpy(best, e->d_name);
-        }
-        closedir(d);
-        if (!best[0]) return -1;
-        snprintf(p, sizeof p, "%s/%s", dir, best);
-        if (disc_open(&g_disc, p) == 0) {
-            for (int i = 0; i < g_disc.n; i++) if (g_disc.t[i].audio) return 0;
-            disc_close(&g_disc);
-        }
-        strcpy(last, best);
-    }
-}
 
 /* The game cannot start: say why. On the Switch nobody sees stderr, and leaving at once looks
  * like a crash, so the text stays on libnx's console until + is pressed. */
@@ -148,9 +123,12 @@ int main(int argc, char **argv) {
         wa_font_select(at);
     }
     ov_init(save);
+#ifdef LVNSX
+    lv_init(save);
+#endif
     rc_apply_video();
     if (audio_init(dir) == 0) {
-        if (open_cue(dir) == 0) audio_use_disc(&g_disc);
+        if (disc_open_dir(&g_disc, dir) == 0) audio_use_disc(&g_disc);
     }
 
     esp = RC_STK_TOP - 64u;

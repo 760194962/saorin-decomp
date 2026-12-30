@@ -30,6 +30,19 @@ int  rc_menu(void);                    /* the menu bar the game has set: 101 the
 int  rc_menu_checked(int id);
 void rc_command(int id);               /* an item of it is chosen */
 void rc_apply_video(void);
+#ifdef LVNSX
+/* lvnsx_save.c: saved games, slots 1..LV_SLOTS */
+#define LV_SLOTS 10
+void lv_init(const char *save_dir);
+int  lv_slot(int slot, char *out, size_t cap);   /* 1 and when it was saved, 0 if there is none */
+int  lv_playing(void);                 /* the story runs: a load leaves it */
+int  lv_can_save(void);
+int  lv_can_load(void);
+int  lv_save(int slot);
+void lv_load(int slot);                /* done as soon as the program comes to a place where it can */
+void lv_poll(void);
+void rc_press(int button, int x, int y);   /* win32.c: a press of the mouse as the program hears it; x < 0: where it is */
+#endif
 #define SAVE_FAILED "SAVE FAILED - IS THE CARD FULL?"
 FILE *rc_save_open(const char *path, const char *mode);
 int  rc_save_close(FILE *f, const char *path);

@@ -1,7 +1,8 @@
 """Translates a whole 32-bit exe to C, instruction by instruction, keeping its registers, flags, stack and
 addresses; it runs on port/guest.h.  From the WHITE ALBUM port; run it through tools/lvnsx.sh.
 
-usage: WA_EXE=<exe> LIFT_IAT=<first>-<end of the import table> lift.py <out.c> <root ...>
+usage: WA_EXE=<exe> LIFT_IAT=<first>-<end of the import table> [LIFT_HOOKS=<function>-<function>...] lift.py <out.c> <root ...>
+LIFT_HOOKS: functions that ask rc_hook() of the port first; when it says 1 they return at once
 """
 import os, sys, struct
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
@@ -34,6 +35,7 @@ md = Cs(CS_ARCH_X86, CS_MODE_32)
 md.detail = True
 IAT_LO, IAT_HI = (int(x, 16) for x in os.environ.get('LIFT_IAT', '47629c-4764a4').split('-'))   # import address table: calls through it go to src/x86_api.c
 TAIL_DIST = 0x400
+HOOKS = {int(x, 16) for x in os.environ.get('LIFT_HOOKS', '').split('-') if x}
 
 def insn(a):
     return next(md.disasm(rd(a, 16), a))
@@ -214,6 +216,7 @@ def lift(f):
     for ts in tables.values(): targets.update(ts)
     out = ['static void %s(void) {' % fname(f)]
     out.append('    x86_fn = 0x%xu;' % f)
+    if f in HOOKS: out.append('    if (rc_hook(0x%xu)) { esp += 4u; return; }' % f)
     order = sorted(body)
     # a tail jump to lower code (0x40c740 -> jmp 0x40c6f0) puts that block first:
     # enter at the function's own address

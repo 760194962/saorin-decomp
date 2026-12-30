@@ -7,6 +7,7 @@
  * The window's menu bar has no place here: - or + (F1 on a keyboard) opens its items as a list. */
 #include "overlay.h"
 #include "guest.h"
+#include "audio.h"
 #include "font.h"
 #include <string.h>
 
@@ -26,11 +27,16 @@ static char s_notice[96];
 static uint32_t s_notice_until;
 
 /* ---- the menu ---- */
+enum { ID_BGM = 3, ID_SE, ID_SAVE, ID_LOAD };   /* the port's own; 1 and 2 are the scaling and the font */
 #ifdef LVNSX
 /* names as in the exe's menu MAX_MENU and its dialog MAX_DIALOG; 1003.. are the dialog's check boxes */
 static const struct { int id, menus; const char *name; } k_items[] = {
+    { ID_SAVE, 1, "保存" },
+    { ID_LOAD, 1, "読み込み" },
     { 1003,  1, "音楽演奏" },
     { 1002,  1, "ＰＣＭ演奏" },
+    { ID_BGM, 1, "曲の音量" },
+    { ID_SE,  1, "効果音の音量" },
     { 1005,  1, "マウス移動" },
     { 1,     1, "画面の拡大" },
     { 40050, 1, "終了" },
@@ -42,6 +48,8 @@ static const struct { int id, menus; const char *name; } k_items[] = {
 static const struct { int id, menus; const char *name; } k_items[] = {   /* menus: 1 the program, 2 card game, 4 race */
     { 40004, 7, "効果音" },
     { 40005, 7, "曲" },
+    { ID_BGM, 7, "曲の音量" },
+    { ID_SE,  7, "効果音の音量" },
     { 40007, 2, "ポイント制" },
     { 40002, 4, "持ち金を初期化する" },
     { 40009, 2, "ボーナスＣＧを見る" },
@@ -54,9 +62,16 @@ static const struct { int id, menus; const char *name; } k_items[] = {   /* menu
 #define IS_CHECK(id) ((id) == 40004 || (id) == 40005 || (id) == 40007)
 #endif
 static int s_open, s_sel;
+static int s_vol[2] = { 10, 10 };  /* music, effects: 0..10 */
+static int s_page;                 /* 0 the menu, or ID_SAVE, ID_LOAD: the list of the slots */
+static void (*s_then)(int);        /* a question of the menu itself: what a yes does */
+static int s_then_arg;
 static void hold(int vk, int down);
 #define FONT_ITEM 2              /* the original's 40006 opened a list of the fonts of the PC */
 static int items(int *out) {
+#ifdef LVNSX
+    if (s_page) return LV_SLOTS + 1;   /* and the way back */
+#endif
     int n = 0, bit = 1 << (rc_menu() - 101);
     for (int i = 0; i < (int)(sizeof k_items / sizeof *k_items); i++) if (k_items[i].menus & bit) out[n++] = i;
     return n;
@@ -66,20 +81,23 @@ static int items(int *out) {
 static char s_cfg[1100];
 static void cfg_save(void) {
     FILE *f = s_cfg[0] ? fopen(s_cfg, "w") : NULL;
-    if (f) { fprintf(f, "scale %d\nfont %s\n", s_scale, wa_font_name(wa_font_current())); fclose(f); }
+    if (f) { fprintf(f, "scale %d\nbgm %d\nse %d\nfont %s\n", s_scale, s_vol[0], s_vol[1], wa_font_name(wa_font_current())); fclose(f); }
 }
 void ov_init(const char *save_dir) {
-    char l[300];
+    char l[300]; int v;
     snprintf(s_cfg, sizeof s_cfg, "%s/port.cfg", save_dir);
     FILE *f = fopen(s_cfg, "r");
     if (!f) return;
     while (fgets(l, sizeof l, f)) {
         l[strcspn(l, "\r\n")] = 0;
-        if (!strncmp(l, "scale ", 6)) { int v = l[6] - '0'; if (v >= 0 && v < 3) s_scale = v; }
+        if (!strncmp(l, "scale ", 6)) { v = l[6] - '0'; if (v >= 0 && v < 3) s_scale = v; }
+        else if (sscanf(l, "bgm %d", &v) == 1) s_vol[0] = v < 0 ? 0 : v > 10 ? 10 : v;
+        else if (sscanf(l, "se %d", &v) == 1) s_vol[1] = v < 0 ? 0 : v > 10 ? 10 : v;
         else if (!strncmp(l, "font ", 5))
             for (int i = 0; i < wa_font_count(); i++) if (!strcmp(wa_font_name(i), l + 5)) wa_font_select(i);
     }
     fclose(f);
+    audio_port_volume(s_vol[0], s_vol[1]);
 }
 
 /* ---- a message box ---- */
@@ -88,6 +106,7 @@ enum { AX = 90, AW = 460, AROW = 28 };
 static int ask_top(void) { return (SCR_H - (s_ask.lines * AROW + 60)) / 2; }
 void ov_ask(const char *sjis, int buttons, int yes_no) {
     memset(&s_ask, 0, sizeof s_ask);
+    s_then = NULL;
     s_ask.on = 1; s_ask.buttons = buttons; s_ask.answer = -1; s_ask.lines = 1;
     s_ask.name[0] = yes_no ? "はい" : "ＯＫ"; s_ask.name[1] = yes_no ? "いいえ" : "キャンセル";
     int n = 0, l = 0;
@@ -110,20 +129,76 @@ int ov_answer(void) {   /* 0 the first button, 1 the second, -1 not yet */
     return s_ask.answer;
 }
 void ov_ask_close(void) { s_ask.on = 0; }
+/* a question of the menu: nobody waits for the answer, so it is taken here */
+static void ask_then(const char *utf8, void (*then)(int), int arg) {
+    char s[200];
+    wa_text_from_utf8(s, sizeof s, utf8);
+    ov_ask(s, 2, 1);
+    s_then = then; s_then_arg = arg;
+}
+static void ask_done(void) {
+    if (!s_then || s_ask.answer < 0) return;
+    void (*then)(int) = s_then;
+    s_then = NULL; s_ask.on = 0;
+    if (s_ask.answer == 0) then(s_then_arg);
+    else { s_open = 1; }               /* no: back to the list */
+}
 static void ask_key(int vk) {
     if (vk == VK_OK) s_ask.answer = s_ask.sel;
     else if (vk == VK_CANCEL) s_ask.answer = s_ask.buttons - 1;
     else if (s_ask.buttons > 1) s_ask.sel ^= 1;
+    ask_done();
 }
 static int ask_button_x(int i) { return s_ask.buttons == 1 ? 270 : 150 + i * 190; }
 
-enum { MX = 170, MW = 300, MY = 90, ROW = 34 };
+#ifdef LVNSX
+enum { MX = 170, MW = 300, ROW = 32 };
+#else
+enum { MX = 170, MW = 300, ROW = 34 };
+#endif
+static int menu_top(int n) { return (SCR_H - n * ROW) / 2; }
+
+static void volume(int id, int by, int round) {
+    int *v = &s_vol[id - ID_BGM];
+    *v += by;
+    if (*v > 10) *v = round ? 0 : 10;
+    if (*v < 0) *v = 0;
+    audio_port_volume(s_vol[0], s_vol[1]);
+    cfg_save();
+}
+#ifdef LVNSX
+static void do_save(int slot) { s_open = 0; if (lv_save(slot)) ov_notice("保存しました"); }
+static void do_load(int slot) { s_open = 0; lv_load(slot); }
+static void choose_slot(void) {
+    int slot = s_sel + 1; char when[40];
+    if (slot > LV_SLOTS) { s_sel = s_page == ID_LOAD; s_page = 0; return; }
+    int used = lv_slot(slot, when, sizeof when);
+    if (s_page == ID_SAVE) {
+        if (used) ask_then("このデータに上書きしますか？", do_save, slot);
+        else do_save(slot);
+    } else if (used) {
+        if (lv_playing()) ask_then("読み込みますか？\n今の場面は失われます。", do_load, slot);
+        else do_load(slot);
+    }
+}
+#endif
 
 static void choose(void) {
     int it[16], n = items(it);
     if (s_sel >= n) return;
+#ifdef LVNSX
+    if (s_page) { choose_slot(); return; }
+#endif
     int id = k_items[it[s_sel]].id;
     if (id == 1) { s_scale = (s_scale + 1) % 3; rc_apply_video(); cfg_save(); return; }
+    if (id == ID_BGM || id == ID_SE) { volume(id, 1, 1); return; }
+#ifdef LVNSX
+    if (id == ID_SAVE || id == ID_LOAD) {
+        if (id == ID_SAVE ? !lv_can_save() : !lv_can_load()) { ov_notice(id == ID_SAVE ? "今は保存できません" : "今は読み込めません"); return; }
+        s_page = id; s_sel = 0;
+        return;
+    }
+#endif
     if (id == FONT_ITEM) {
         wa_font_select((wa_font_current() + 1) % wa_font_count());
         cfg_save();
@@ -139,7 +214,12 @@ static void menu_key(int vk) {
     if (vk == VK_UP_) s_sel = (s_sel + n - 1) % n;
     else if (vk == VK_DOWN_) s_sel = (s_sel + 1) % n;
     else if (vk == VK_OK) choose();
+    else if (vk == VK_CANCEL && s_page) { s_sel = s_page == ID_LOAD; s_page = 0; }
     else if (vk == VK_CANCEL) s_open = 0;
+    else if (!s_page && (vk == VK_LEFT_ || vk == VK_RIGHT_)) {
+        int id = k_items[it[s_sel]].id;
+        if (id == ID_BGM || id == ID_SE) volume(id, vk == VK_RIGHT_ ? 1 : -1, 0);
+    }
 }
 
 static void hold(int vk, int down) {
@@ -157,7 +237,7 @@ static void hold(int vk, int down) {
 static void toggle_menu(void) {
     if (s_ask.on) return;
     s_open = !s_open;
-    s_sel = 0;
+    s_sel = s_page = 0;
     if (s_open) {
         for (int vk = 0; vk < 256; vk++) hold(vk, 0);
         rc_release_keys();
@@ -236,8 +316,8 @@ int ov_event(const SDL_Event *e) {
         if (e->key.keysym.sym == SDLK_F1) { if (!e->key.repeat) toggle_menu(); return 1; }
         if (!ov_is_open()) return 0;
         switch (e->key.keysym.sym) {
-        case SDLK_LEFT: if (s_ask.on) menu_key(VK_LEFT_); break;
-        case SDLK_RIGHT: if (s_ask.on) menu_key(VK_RIGHT_); break;
+        case SDLK_LEFT: menu_key(VK_LEFT_); break;
+        case SDLK_RIGHT: menu_key(VK_RIGHT_); break;
         case SDLK_UP: menu_key(VK_UP_); break;
         case SDLK_DOWN: menu_key(VK_DOWN_); break;
         case SDLK_RETURN: case SDLK_SPACE: case SDLK_x: menu_key(VK_OK); break;
@@ -252,13 +332,14 @@ int ov_event(const SDL_Event *e) {
             rc_mouse_at(e->button.x, e->button.y, &x, &y);
             for (int i = 0; i < s_ask.buttons; i++)
                 if (x >= ask_button_x(i) - 20 && x < ask_button_x(i) + 140 && y >= top - 10 && y < top + 36) s_ask.answer = i;
+            ask_done();
             return 1;
         }
         if (s_open) {
-            int x, y, it[16], n = items(it);
+            int x, y, it[16], n = items(it), top = menu_top(n);
             rc_mouse_at(e->button.x, e->button.y, &x, &y);
-            if (x < MX || x >= MX + MW || y < MY || y >= MY + n * ROW) s_open = 0;
-            else { s_sel = (y - MY) / ROW; choose(); }
+            if (x < MX || x >= MX + MW || y < top || y >= top + n * ROW) s_open = 0;
+            else { s_sel = (y - top) / ROW; choose(); }
             return 1;
         }
         return 0;
@@ -282,11 +363,24 @@ static void shade(uint32_t *p, int x, int y, int w, int h) {
 }
 static void draw_menu(uint32_t *p) {
     static const char *const scale[] = { "なめらか", "くっきり", "整数倍" };
-    int it[16], n = items(it);
+    int it[16], n = items(it), top = menu_top(n);
     if (s_sel >= n) s_sel = n - 1;
-    shade(p, MX - 16, MY - 10, MW + 32, n * ROW + 16);
+    shade(p, MX - 16, top - 8, MW + 32, n * ROW + 16);
+    if (s_page) shade(p, MX - 16, top - 8, MW + 32, n * ROW + 16);   /* small letters: darker */
     for (int i = 0; i < n; i++) {
-        int id = k_items[it[i]].id, y = MY + i * ROW + 5;
+#ifdef LVNSX
+        if (s_page) {
+            char t[80], when[40];
+            uint32_t c = i == s_sel ? 0xffffe060u : 0xffffffffu;
+            int used = i < LV_SLOTS && lv_slot(i + 1, when, sizeof when);
+            if (i == LV_SLOTS) snprintf(t, sizeof t, "戻る");
+            else snprintf(t, sizeof t, "%2d  %s", i + 1, used ? when : "――――");
+            if (s_page == ID_LOAD && i < LV_SLOTS && !used) c = i == s_sel ? 0xffa09040u : 0xff909090u;
+            print(p, MX, top + i * ROW + 5, c, t);
+            continue;
+        }
+#endif
+        int id = k_items[it[i]].id, y = top + i * ROW + 5;
         uint32_t c = i == s_sel ? 0xffffe060u : 0xffffffffu;
         print(p, MX, y, c, k_items[it[i]].name);
         if (id == FONT_ITEM) {   /* the file's name, or the one of the system */
@@ -295,6 +389,8 @@ static void draw_menu(uint32_t *p) {
             print(p, MX + 100, y, c, t);
         }
         const char *v = id == 1 ? scale[s_scale] : IS_CHECK(id) ? rc_menu_checked(id) ? "オン" : "オフ" : NULL;
+        char num[8];
+        if (id == ID_BGM || id == ID_SE) { snprintf(num, sizeof num, "%d", s_vol[id - ID_BGM] * 10); v = num; }
         if (v) print(p, MX + 210, y, c, v);
     }
 }

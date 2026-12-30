@@ -48,6 +48,9 @@
     <p class="muted">字体（可选）：Switch 自带的字体也能显示日文。原版指定的字体是「ＦＡ ぽぽる」，有的话加进来会自动使用，最接近原版；没有也可以加入 <code>C:\Windows\Fonts\msgothic.ttc</code>。放几个都行，游戏里按 ＋ 切换。</p>
     <button id="pickFont">加入字体</button><span id="fontName" class="muted"></span>
     <input id="font" type="file" accept=".ttc,.ttf,.otf" multiple hidden>
+    <p class="muted">「音楽の部屋」的音乐 CD（可选）：原版会让人换上「雫・痕 オリジナルサウンドトラック」（LFCD-0003）。选择装着这张 CD 的文件夹：<code>.cue</code> 和它写到的 <code>.bin</code>／<code>.wav</code>／<code>.flac</code>，或者以轨号开头的各轨 FLAC、mp3（如 <code>01 - Opening.flac</code>）；没有就播放本作的音乐。</p>
+    <button id="pickOst">加入原声 CD</button><span id="ostName" class="muted" aria-live="polite"></span>
+    <input id="ost" type="file" webkitdirectory multiple hidden>
     <div><button id="build" class="main" disabled>生成 saorin-nx.zip</button></div>
     <progress id="bar" max="1" value="0" hidden></progress>
     <p id="msg" aria-live="polite"></p>
@@ -56,16 +59,16 @@
   <section>
     <h2>3. 放进 Switch</h2>
     <ul>
-      <li>解压到 SD 卡根目录，文件会落在 <code>/switch/saorin-nx/</code>；雫的程序单独在 <code>/switch/lvnsx-nx/</code>，它也读 <code>saorin-nx</code> 里的游戏文件，两个文件夹都要留着。</li>
-      <li>按住 R 启动任意一个游戏，进入 Homebrew Menu，再选 さおりんといっしょ!! 或 雫 (LVNSX)。</li>
+      <li>解压到 SD 卡根目录，文件会落在 <code>/switch/saorin-nx/</code>；「痕」－番外編－ 的程序单独在 <code>/switch/lvnsx-nx/</code>，它也读 <code>saorin-nx</code> 里的游戏文件，两个文件夹都要留着。</li>
+      <li>按住 R 启动任意一个游戏，进入 Homebrew Menu，再选 さおりんといっしょ!! 或 「痕」－番外編－。</li>
       <li>更新时直接覆盖即可，<code>save/</code> 里的存档不会被动到。</li>
     </ul>
     <table style="margin-top:14px">
       <tr><td>十字键</td><td>选择</td></tr>
       <tr><td>A</td><td>确定</td></tr>
-      <tr><td>B</td><td>取消；赛跑里减一注；雫 里打开游戏菜单</td></tr>
+      <tr><td>B</td><td>取消；赛跑里减一注；「痕」－番外編－ 里打开游戏菜单</td></tr>
       <tr><td>左摇杆、触屏</td><td>鼠标指针；用摇杆时 A、B 是左右键</td></tr>
-      <tr><td>＋ 或 −</td><td>原来窗口上的菜单：音效、音乐、字体、重置持有金、奖励图、退出等</td></tr>
+      <tr><td>＋ 或 −</td><td>原来窗口上的菜单：音效、音乐、字体、重置持有金、奖励图、退出等；另有音量。「痕」－番外編－ 的保存、读取也在这里</td></tr>
     </table>
   </section>
 </main>
@@ -77,7 +80,7 @@ const PAKS = ['BREAKDWN', 'NAMAHAMU', 'PCM', 'ROGO', ...Array.from({ length: 16 
 const EXES = { 'SAORIN.EXE': 363008, 'LVNSX.EXE': 95744 };
 const SAVES = ['NAMAHAMU.INI', 'BREAKDWN.INI', 'SAORIN.INI'];
 const WANTED = new Set([...PAKS, 'MAXXDATA.PAK', ...Object.keys(EXES), ...SAVES]);
-let pack = null, fonts = [];
+let pack = null, fonts = [], ost = null;
 
 /* ---- the programs, put in this page when it is built ---- */
 async function nro(name) {
@@ -128,12 +131,55 @@ async function isoFiles(file) {
   return out;
 }
 
+/* ---- the CD of the music room: tracks 1 to 46, by the number a file begins with ---- */
+const OST = 46;
+function ostTracks(items) {   /* [{file, path}] -> [[name, file]] */
+  const got = new Map();
+  for (const i of items) {
+    const m = /(?:^|\/)(?:track)?(\d{1,2})(?!\d)[^\/]*\.(flac|mp3)$/i.exec(i.path), n = m && +m[1];
+    if (n >= 1 && n <= OST && (!got.has(n) || m[2].toLowerCase() === 'flac')) got.set(n, ['ost/Track' + String(n).padStart(2, '0') + '.' + m[2].toLowerCase(), i.file]);
+  }
+  return [...got].sort((a, b) => a[0] - b[0]).map(e => e[1]);
+}
+/* A cue whose files are all there, under plain names: the Switch would not find the ones a Japanese cue spells. */
+async function ostCue(items) {
+  const base = p => p.split(/[\\/]/).pop(), at = new Map(items.map(i => [base(i.path).normalize('NFC').toLowerCase(), i.file]));
+  let best = null, lost = '';
+  for (const c of items.filter(i => /\.cue$/i.test(i.path))) {
+    const raw = await c.file.arrayBuffer();
+    let text;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(raw); } catch { text = new TextDecoder('shift_jis').decode(raw); }
+    const files = [], miss = [];
+    text = text.replace(/\r\n?/g, '\n').replace(/^[ \t]*FILE[ \t]+(?:"([^"]+)"|(\S+))(.*)$/gmi, (_, q, w, rest) => {
+      const name = base(q || w), f = at.get(name.normalize('NFC').toLowerCase()), ext = (/\.(bin|img|wav|flac)$/i.exec(name) || [])[1];
+      if (!f || !ext) { miss.push(name); return ''; }
+      const to = 'disc' + String(files.length + 1).padStart(2, '0') + '.' + ext.toLowerCase();
+      files.push(['ost/' + to, f]);
+      return 'FILE "' + to + '"' + rest;
+    });
+    const n = [...text.matchAll(/^\s*TRACK\s+(\d+)\s+AUDIO/gmi)].filter(m => +m[1] >= 1 && +m[1] <= OST).length;
+    if (miss.length) lost = base(c.path) + ' 写的文件不在这里：' + miss[0];
+    else if (files.length && n && (!best || n > best.n)) best = { n, from: 'cue', files: [['ost/ost.cue', new Blob([text.replace(/^[ \t]*(TITLE|PERFORMER|REM)\b.*\n/gmi, '')])], ...files] };
+  }
+  return best || { n: 0, files: [], lost };
+}
+async function pickOst(items) {
+  const files = ostTracks(items), cue = await ostCue(items);
+  ost = cue.n > files.length ? cue : { n: files.length, from: '分轨文件', files, lost: files.length < OST ? cue.lost : '' };
+  showOst();
+}
+function showOst() {
+  const n = ost.n, e = $('ostName');
+  e.className = n === OST ? 'ok' : 'bad';
+  e.textContent = (n === OST ? OST + ' 首，齐全（' + ost.from + '）' : n ? '只有 ' + n + ' 首，应为 ' + OST + ' 首，缺的曲子没有声音' : '没有找到能用的 cue，也没有以轨号开头的 FLAC 或 mp3') + (ost.lost ? '。' + ost.lost : '');
+}
+
 /* ---- what was chosen ---- */
 async function take(items) {   /* [{file, path}] */
   pack = null; $('build').disabled = true; $('msg').textContent = '';
   $('found').textContent = '正在读取…';
   try {
-    const files = new Map(), music = [], base = p => p.split('/').pop();
+    const files = new Map(), music = [], room = [], base = p => p.split('/').pop();
     const exe = items.filter(i => /(^|\/)SAORIN\.EXE$/i.test(i.path)).sort((a, b) => a.path.length - b.path.length)[0];
     if (exe) {
       const root = exe.path.slice(0, -'SAORIN.EXE'.length);
@@ -142,6 +188,7 @@ async function take(items) {   /* [{file, path}] */
         const rel = i.path.slice(root.length), up = rel.toUpperCase();
         if (WANTED.has(up)) files.set(up, i.file);
         else if (/^music\/(track\d+|\d+ track \d+)\.mp3$/i.test(rel)) music.push(['music/' + base(rel), i.file]);
+        else if (/^ost\/[^\/]+$/i.test(rel)) room.push({ file: i.file, path: rel });
       }
     }
     const cue = items.filter(i => /\.cue$/i.test(i.path)).sort((a, b) => a.path.localeCompare(b.path))[0];
@@ -166,13 +213,14 @@ async function take(items) {   /* [{file, path}] */
     for (const n in EXES) if (files.has(n) && files.get(n).size !== EXES[n]) throw new Error(n + ' 的大小和支持的版本不同（应为 ' + EXES[n] + ' 字节），打包后无法运行。');
     const icons = { saorin: await icon(files.get('SAORIN.EXE')), lvnsx: lvnsx ? await icon(files.get('LVNSX.EXE')) : null };
     pack = { files, music, icons, lvnsx };
+    if (!ost && room.length) await pickOst(room);
     const li = (c, t) => { const e = document.createElement('li'); e.className = c; e.textContent = t; return e; };
     const ul = document.createElement('ul');
     ul.append(li('ok', 'さおりんといっしょ!!：文件齐全'),
-      lvnsx ? li('ok', '雫 (LVNSX)：文件齐全') : li('bad', '雫 (LVNSX)：没有 LVNSX.EXE 或 MAXXDATA.PAK，不会打包'),
+      lvnsx ? li('ok', '「痕」－番外編－：文件齐全') : li('bad', '「痕」－番外編－：没有 LVNSX.EXE 或 MAXXDATA.PAK，不会打包'),
       music.length ? li('ok', '音乐：' + (cue && /\.cue$/i.test(music[0][0]) ? '光盘镜像' : music.length + ' 首')) : li('bad', '音乐：没有找到 music 文件夹，也没有 .cue，打包后没有音乐'));
     const pics = document.createElement('div'); pics.className = 'icons';
-    for (const [k, t] of [['saorin', 'さおりん'], ['lvnsx', '雫']]) if (icons[k]) {
+    for (const [k, t] of [['saorin', 'さおりん'], ['lvnsx', '痕 番外編']]) if (icons[k]) {
       const f = document.createElement('figure'), i = new Image(); i.alt = t + ' 的图标'; i.src = URL.createObjectURL(new Blob([icons[k]], { type: 'image/jpeg' }));
       f.append(i, t); pics.append(f);
     }
@@ -266,7 +314,7 @@ $('build').onclick = async () => {
      * Both read the game files from DIR. */
     for (const k of pack.lvnsx ? ['saorin', 'lvnsx'] : ['saorin']) list.push(['switch/' + k + '-nx/' + k + '-nx.nro', new Blob([withIcon(await nro(k), pack.icons[k])])]);
     pack.files.forEach((b, n) => { if (pack.lvnsx || (n !== 'LVNSX.EXE' && n !== 'MAXXDATA.PAK')) list.push([DIR + n, b]); });
-    if ($('music').checked) for (const [n, b] of pack.music) list.push([DIR + n, b]);
+    if ($('music').checked) for (const [n, b] of [...pack.music, ...(ost ? ost.files : [])]) list.push([DIR + n, b]);
     for (const f of fonts) list.push([DIR + f.name, f]);
     const out = await zip(list, p => { bar.value = p; });
     const a = document.createElement('a'); a.href = URL.createObjectURL(out); a.download = 'saorin-nx.zip'; a.click();
@@ -279,6 +327,8 @@ $('build').onclick = async () => {
 const list = fs => [...fs].map(file => ({ file, path: file.webkitRelativePath || file.name }));
 $('pickDir').onclick = () => $('dir').click(); $('pickFiles').onclick = () => $('files').click(); $('pickFont').onclick = () => $('font').click();
 for (const id of ['dir', 'files']) $(id).onchange = e => { if (e.target.files.length) take(list(e.target.files)); e.target.value = ''; };
+$('pickOst').onclick = () => $('ost').click();
+$('ost').onchange = e => { if (e.target.files.length) pickOst(list(e.target.files)); e.target.value = ''; };
 $('font').onchange = e => { fonts = [...e.target.files]; $('fontName').textContent = fonts.map(f => f.name).join('、'); };
 const drop = $('drop');
 document.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });

@@ -106,7 +106,10 @@ int disc_open(Disc *d, const char *cue_path) {
             char pos[32] = {0};
             sscanf(p + 5, "%d %31s", &n, pos);
             if (n == 0) idx0[d->n - 1] = msf(pos);
-            if (n == 1) t->idx1 = msf(pos);
+            if (n == 1) {
+                t->idx1 = msf(pos);
+                if (t->file != cur_file) { t->file = cur_file; idx0[d->n - 1] = -1; }   /* EAC: the gap ends the file before */
+            }
         } else if (strncasecmp(p, "PREGAP", 6) == 0 && t) {
             char pos[32] = {0};
             sscanf(p + 6, "%31s", pos);
@@ -154,6 +157,30 @@ int disc_open(Disc *d, const char *cue_path) {
             setvbuf(d->data_fp, NULL, _IOFBF, 64 * 1024);
     }
     return 0;
+}
+
+/* The disc image in a directory, whatever it is called: the first .cue by name that has CD audio. */
+int disc_open_dir(Disc *d, const char *dir) {
+    char last[256] = "";
+    for (;;) {
+        char best[256] = "", p[1300];
+        DIR *dp = opendir(dir);
+        if (!dp) return -1;
+        struct dirent *e;
+        while ((e = readdir(dp)) != NULL) {
+            size_t n = strlen(e->d_name);
+            if (n < 5 || n >= sizeof best || strcasecmp(e->d_name + n - 4, ".cue") != 0) continue;
+            if (strcmp(e->d_name, last) > 0 && (!best[0] || strcmp(e->d_name, best) < 0)) strcpy(best, e->d_name);
+        }
+        closedir(dp);
+        if (!best[0]) return -1;
+        snprintf(p, sizeof p, "%s/%s", dir, best);
+        if (disc_open(d, p) == 0) {
+            for (int i = 0; i < d->n; i++) if (d->t[i].audio) return 0;
+            disc_close(d);
+        }
+        strcpy(last, best);
+    }
 }
 
 void disc_close(Disc *d) {
