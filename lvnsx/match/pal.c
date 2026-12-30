@@ -49,3 +49,22 @@ void pal_copy(Pal *d, Pal *s)
     }
 }
 
+// FUNCTION 0x401BA0
+void pal_restore(void)
+{
+    pal_copy(g_pal_target, g_pal_saved);
+}
+
+// FUNCTION 0x406C90
+void trans_in_b(void)
+{
+    pal_apply();
+    trans_b();
+}
+
+// FUNCTION 0x407140
+void trans_in_a2(void)
+{
+    pal_apply();
+    trans_a();
+}

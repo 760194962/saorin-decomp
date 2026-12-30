@@ -21,7 +21,7 @@ int wait_icon(WORD x, WORD y, short glyph, WORD col, WORD shadow, int allow)
     ret = 0;
     if (g_skip == 1)
         return 0;
-    if (g_skip_on == 1 && g_can_skip == 1 && glyph != 0x67)
+    if (g_skip_on == 1 && g_can_skip == 1 && glyph != 0xE2)
         return 0;
     buf[0] = mem_alloc(26 * 26, "cursor buf 1");
     buf[1] = mem_alloc(26 * 26, "cursor buf 2");
@@ -40,7 +40,7 @@ int wait_icon(WORD x, WORD y, short glyph, WORD col, WORD shadow, int allow)
         }
         if (g_mode == 8) {
             g_input_flags = 0;
-            if (timer >= (glyph == 0x67 ? 36 : 24))
+            if (timer >= (glyph == 0xE2 ? 36 : 24))
                 g_input_flags = 0x20;
         }
         if (g_input_flags & 0x20)
@@ -71,8 +71,10 @@ int wait_icon(WORD x, WORD y, short glyph, WORD col, WORD shadow, int allow)
         blink &= 7;
         timer++;
     }
-    if (!ret)
+    if (!ret) {
         rect_put(g_front_buffer, buf[0], x, y, 26, 26);
+        present_all(&g_dirty_rect);
+    }
     handle_free(&buf[0]);
     handle_free(&buf[1]);
     input_clear();

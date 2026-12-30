@@ -11,6 +11,8 @@ extern MemSlot  g_mem_table[256];
 extern HPALETTE g_hpal;
 extern WORD     g_mouse_x, g_mouse_y, g_input_flags;
 
+extern WORD g_size_id;
+
 void game_exit(char *msg);
 void input_poll(void);
 void cd_poll(void);
@@ -40,6 +42,8 @@ void game_exit(char *msg)
 {
     if (msg)
         MessageBox(g_hwnd, msg, "\217I\227\271\202\265\202\334\202\267", MB_ICONHAND);  /* 終了します */
+    if (g_size_id == 40000)             /* the menu's "Full Screen" */
+        ChangeDisplaySettings(0, 0);
     DeleteObject(g_hpal);
     mem_free(g_back_buffer);
     mem_free(g_front_buffer);
@@ -168,3 +172,47 @@ void mouse_move(WORD x, WORD y)
     g_mouse_y = y;
 }
 
+/* Keeps the low two bits of every pixel: colours 0-3 */
+// FUNCTION 0x4092D0
+void buffer_mask(HGLOBAL h)
+{
+    char *p;
+
+    p = (char *)mem_lock(h) + 0x428;
+    __asm {
+        pushfd
+        pushad
+        cld
+        mov ecx, 0xFA00
+        mov edi, p
+        mov eax, 03030303h
+    L1:
+        and [edi], eax
+        add edi, 4
+        loop L1
+        popad
+        popfd
+    }
+    mem_unlock(h);
+}
+
+// FUNCTION 0x40B360
+void nop_40B360(void)
+{
+}
+
+// FUNCTION 0x40B850
+void nop_40B850(void)
+{
+}
+
+// FUNCTION 0x40C310
+DWORD tick_now(void)
+{
+    return GetTickCount();
+}
+
+// FUNCTION 0x40C570
+void nop_40C570(void)
+{
+}

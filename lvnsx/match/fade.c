@@ -15,27 +15,6 @@ void  wait_since(DWORD t, short n);
 void  pal_black(void);
 
 extern int ctx_pal_fade_in_0;
-// FUNCTION 0x401900
-void pal_fade_in(short n)
-{
-    short i;
-    DWORD t;
-
-    if (g_pal_shown == 1)
-        return;
-    if (g_skip) {
-        pal_apply();
-        g_pal_shown = 1;
-        return;
-    }
-    for (i = 0; i <= g_fade_steps; i++) {
-        t = tick_now();
-        pal_mix(i, 0);
-        wait_since(t, n);
-    }
-    g_pal_shown = 1;
-}
-
 // FUNCTION 0x401970
 void pal_fade_out(short n)
 {

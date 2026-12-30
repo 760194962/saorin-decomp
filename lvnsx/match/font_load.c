@@ -2,7 +2,7 @@
 #include "match.h"
 
 extern char    g_pak_magic[];
-extern char    g_pak_name[], g_ini_value[];
+extern char    g_pak_name[], g_game_dir[];
 void    str_format(char *out, char *fmt, ...);
 extern BYTE    g_pak_key[];
 extern WORD    g_pak_count;
@@ -10,19 +10,23 @@ void    game_exit(char *msg);
 extern HGLOBAL g_font;
 HGLOBAL mem_alloc(DWORD size, char *tag);
 
-extern int ctx_font_load_0,ctx_font_load_1;
 // FUNCTION 0x40E250
 int font_load(void)
 {
-    char msg[80];
-    char path[256];
+    extern int q_1;
     OFSTRUCT of;
+    extern int q_6,q_5,q_4,q_3,q_2;
     BYTE *p;
-    HFILE f;
-    int size;
+    char path[256];
+    extern int q_8,q_7;
     short i;
+    HFILE f;
+    extern int q_9;
+    int size;
+    extern int q_10;
+    char msg[80];
 
-    str_format(path, "%s\\%s", g_ini_value, g_pak_name);
+    str_format(path, "%s\\%s", g_game_dir, g_pak_name);
     f = OpenFile(path, &of, OF_READ);
     if (f == HFILE_ERROR) {
         str_format(msg, "\203t\203@\203C\203\213\202\252\212J\202\257\202\334\202\271\202\361 : %s", g_pak_name);  /* ファイルが開けません */

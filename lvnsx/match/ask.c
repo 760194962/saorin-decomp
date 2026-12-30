@@ -13,7 +13,7 @@ void  buffer_copy(HGLOBAL d, HGLOBAL s);
 void  present_all(RECT *r);
 void  rect_set(RECT *r, int x0, int y0, int x1, int y1);
 void  rect_copy_buffer(HGLOBAL d, HGLOBAL s, RECT *r);
-int   menu_run(BYTE *items, int n, BYTE *flags, int def, int a, int b);
+int   menu_run(BYTE *items, int n, BYTE *flags, int def, int a, int b, int c);
 BYTE *script_run(short x, short y, BYTE *text, int col, int a, int b, int c);
 void  log_add(BYTE msg);
 void *mem_wire(HGLOBAL h);
@@ -38,7 +38,7 @@ BYTE ask_yesno(BYTE *text)
     present_all(&g_dirty_rect);
     g_state.menu_x = 272;
     g_state.menu_y += 8;
-    r = menu_run(g_yesno_items, 2, g_yesno_flags, -1, 1, 0);
+    r = menu_run(g_yesno_items, 2, g_yesno_flags, 1, 1, 0, 1);
     buffer_copy(g_front_buffer, g_back_buffer);
     present_all(0);
     return r == 0;

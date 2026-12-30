@@ -2,7 +2,7 @@
 extern WORD g_game_mode;
 extern BYTE g_date_shown;
 extern RECT g_blit_rect;
-extern HGLOBAL g_msg_data;
+extern HGLOBAL g_scn_text;
 extern HGLOBAL g_event_data;
 extern char g_bg_time_suffix[];
 extern short g_menu_height;

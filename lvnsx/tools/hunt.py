@@ -71,7 +71,7 @@ def score(code):
     if a is None:
         w=[int(x,16) for x in re.findall(r'^0x[0-9A-Fa-f]{6}',open(os.path.join(match.ROOT,'symbols','functions.csv')).read(),re.M)]
         w+=[x for x in match.load_symbols().values() if x%16==0]
-        end=min(x for x in w if x>va and x not in (0x407960,0x40C970,0x40E4E0) and x<0x412000)
+        end=min(x for x in w if x>va and x<0x410c81)
         a=dis(exe.rd(va,max(16,end-va)).rstrip(b'\x90\xcc'),va);C['orig']=a
     b=dis(code,va);A=a[:len(b)+12]
     s=difflib.SequenceMatcher(None,b,A,False);m=sum(x.size for x in s.get_matching_blocks())

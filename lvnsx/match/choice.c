@@ -5,8 +5,7 @@
 typedef struct { BYTE r, g, b, f; } Pal;
 
 BYTE *script_run(short x, short y, BYTE *text, WORD col, WORD a, short b, short c);
-short menu_run(BYTE **items, short n, BYTE *flags, short def, WORD a, WORD b);
-
+short menu_run(BYTE **items, short n, BYTE *flags, short def, WORD a, WORD b, WORD c);
 void  wait_ticks(short n), wait_since(DWORD t, short n), wait_confirm(void);
 void  bgm_line_show(WORD n, WORD y);
 void  screen_clear_front(HGLOBAL h), buffer_clear(HGLOBAL h), buffer_copy(HGLOBAL dst, HGLOBAL src);
@@ -27,40 +26,36 @@ void *mem_wire(HGLOBAL h);
 void  bg_load(BYTE no), vis_load(WORD no), present_all(RECT *r);
 short save_read(WORD n);
 void  trans_in(short n), trans_out(short n);
-void  scn_load(BYTE no, BYTE start), scn_vars_init(void);
-void  cd_pause_mark(void), cd_stop(void), cd_stop2(void), cd_play_once(BYTE n);
+void  scn_load(BYTE no, BYTE start), event_run(void);
+void  cd_pause_mark(void), cd_stop(void), cd_fade_out(void), cd_play_once(BYTE n);
 void  log_add(BYTE msg);
 BYTE  ask_yesno(BYTE *text);
 extern BYTE    g_music_title[], g_music_now[], g_music_pick[], g_music_by[], g_music_tracks[];
-void  pal_undim(void), pal_dim(void), pal_black(void), pal_apply(void), fade_out(void);
+void  pal_undim(void), pal_dim(void), pal_black(void), pal_apply(void), fade_out(int);
 
-extern int ctx_choice_0,ctx_choice_1,ctx_choice_2,ctx_choice_3,ctx_choice_4,ctx_choice_5,ctx_choice_6,ctx_choice_7,ctx_choice_8,ctx_choice_9,ctx_choice_10,ctx_choice_11,ctx_choice_12,ctx_choice_13,ctx_choice_14,ctx_choice_15,ctx_choice_16,ctx_choice_17,ctx_choice_18,ctx_choice_19,ctx_choice_20,ctx_choice_21,ctx_choice_22,ctx_choice_23,ctx_choice_24,ctx_choice_25,ctx_choice_26,ctx_choice_27,ctx_choice_28,ctx_choice_29,ctx_choice_30,ctx_choice_31,ctx_choice_32,ctx_choice_33,ctx_choice_34,ctx_choice_35,ctx_choice_36,ctx_choice_37,ctx_choice_38,ctx_choice_39;
+extern int p_0,p_1,p_2,p_3,p_4,p_5,p_6,p_7,p_8,p_9,p_10,p_11,p_12,p_13,p_14,p_15,p_16,p_17,p_18,p_19,p_20,p_21,p_22,p_23,p_24,p_25,p_26,p_27,p_28,p_29,p_30,p_31,p_32,p_33,p_34,p_35,p_36,p_37,p_38,p_39,p_40,p_41;
 // FUNCTION 0x40EA00
 BYTE *choice(BYTE *p)
 {
-    BYTE no[12];
-    extern int choice_pad1;
-    BYTE *scn;
-    extern int choice_pad6,choice_pad5,choice_pad4,choice_pad3,choice_pad2;
-    WORD w;
-    extern int choice_pad11,choice_pad10,choice_pad9,choice_pad8,choice_pad7;
+    extern int q_5,q_4,q_3,q_2,q_1;
     short n;
-    extern int choice_pad16,choice_pad15,choice_pad14,choice_pad13,choice_pad12;
+    extern int q_6;
+    BYTE *s;
+    extern int q_8,q_7;
     short i;
     BYTE valid;
-    extern int choice_pad17;
-    BYTE *items[12];
-    extern int choice_pad22,choice_pad21,choice_pad20,choice_pad19,choice_pad18;
-    short j;
-    extern int choice_pad23;
-    BYTE flags[12];
-    extern int choice_pad25,choice_pad24;
+    BYTE *scn;
+    extern int q_13,q_12,q_11,q_10,q_9;
+    WORD w;
     BYTE text;
-    BYTE *s;
-    extern int choice_pad27,choice_pad26;
+    extern int q_15,q_14;
+    BYTE *items[12];
+    BYTE no[12];
+    extern int q_17,q_16;
     short off[12];
-    extern int choice_pad28;
     short r;
+    short j;
+    BYTE flags[12];
 
     text = *p++;
     n = *p++;
@@ -87,7 +82,7 @@ BYTE *choice(BYTE *p)
     valid = g_save_valid;
     g_save_valid = 0;
     g_skip = 0;
-    r = g_state.flags[61] = (BYTE)menu_run(items, n, flags, -1, 0, 1);
+    r = g_state.flags[104] = (BYTE)menu_run(items, n, flags, -1, 0, 1, 1);
     g_save_valid = valid;
     mem_unwire(g_scn_text);
     g_skip = 0;

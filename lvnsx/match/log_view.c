@@ -6,7 +6,6 @@ extern State   g_kept;
 extern HGLOBAL g_scn_text, g_view_text;
 extern BYTE    g_view_no;
 extern WORD    g_window_h, g_mouse_x, g_mouse_y, g_input_flags;
-
 void  glyph_draw(short x, short y, short no, WORD col, WORD shadow);
 void  text_redraw(WORD left, WORD y, BYTE *p, WORD col, WORD shadow);
 void  trans_cut(void);
@@ -19,13 +18,20 @@ void  wait_ticks(short n);
 void  mouse_move(WORD x, WORD y);
 void  input_clear(void);
 
-extern int ctx_log_view_0,ctx_log_view_1,ctx_log_view_2,ctx_log_view_3;
+extern int p_0,p_1,p_2,p_3;
 // FUNCTION 0x410920
 void log_view(void)
 {
+    extern int q_1;
+    BYTE drawn;
+    extern int q_6,q_5,q_4,q_3,q_2;
+    WORD n;
+    WORD c;
+    extern int q_7;
+    WORD last;
+    extern int q_12,q_11,q_10,q_9,q_8;
     BYTE *p;
-    BYTE  drawn, lower;
-    WORD  c, last, n;
+    BYTE lower;
 
     trans_cut();
     if (g_state.log_count >= 2) {
@@ -49,11 +55,11 @@ void log_view(void)
                 c = lower ? 4 : 15;
                 if (n == 0)
                     c = 0;
-                glyph_draw(608, 4, 0x4F5, c, 0);
+                glyph_draw(608, 4, 0xE0, c, 0);
                 c = lower ? 15 : 4;
                 if (g_state.log_count - 2 <= n)
                     c = 0;
-                glyph_draw(608, 372, 0x4F6, c, 0);
+                glyph_draw(608, 372, 0xE1, c, 0);
                 drawn = lower;
                 present_all(&g_dirty_rect);
             }
@@ -96,4 +102,3 @@ void log_view(void)
         trans_cut();
     }
 }
-

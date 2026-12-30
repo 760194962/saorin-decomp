@@ -4,11 +4,11 @@
 extern char *g_title_items[], g_title_flags[];
 extern char *g_save_cur, *g_save_a, *g_save_b;
 extern BYTE  g_save_valid;
-extern HGLOBAL g_scn_event, g_scn_text, g_font, g_bg_image;
+extern HGLOBAL g_scn_event, g_scn_text, g_font, g_bg_image[1];
 extern WORD  g_input_flags;
 
 int  menu_run(char *flags, int n, char **items, int def, int a, int b);
-void fade_out(void);
+void fade_out(int speed);
 void screen_clear_front(HGLOBAL h);
 void buffer_clear(HGLOBAL h);
 void trans_a(void);
@@ -18,16 +18,6 @@ void present_all(int now);
 void pal_black(void);
 void pal_fade_in(int n);
 void rect_fill(HGLOBAL h, int x0, int y0, int x1, int y1, short col);
-
-// FUNCTION 0x401D80
-void scn_free(BYTE no)
-{
-    if (g_state.scn_no != no) {
-        handle_free(&g_scn_event);
-        handle_free(&g_scn_text);
-        g_state.scn_no = 0xFF;
-    }
-}
 
 // FUNCTION 0x402840
 void trans_cut(void)
@@ -49,7 +39,7 @@ void trans_cut_fade(void)
 // FUNCTION 0x40A460
 void bg_free(void)
 {
-    handle_free(&g_bg_image);
+    handle_free(&g_bg_image[0]);
     g_state.bg_no = 0xFF;
 }
 
@@ -57,6 +47,7 @@ void bg_free(void)
 void bg_fill(WORD col)
 {
     g_state.chr_r = g_state.chr_c = g_state.chr_l = 0xFF;
+    g_state.chr2_r = g_state.chr2_c = g_state.chr2_l = 0xFF;
     rect_fill(g_back_buffer, 0, 0, 639, 399, (short)(col & 15));
 }
 

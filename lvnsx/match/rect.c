@@ -49,3 +49,44 @@ void rect_put(HGLOBAL d, HGLOBAL s, short x, short y, short w, short h)
     rect_grow(&g_dirty_rect, x, y, x + w, y + h);
 }
 
+// FUNCTION 0x40BF00
+void rect_fill(HGLOBAL dib, short x0, short y0, short x1, short y1, WORD col)
+{
+    int   w, h;
+    BYTE *p;
+    DWORD c4;
+
+    c4 = (WORD)(col * 0x101);
+    c4 = c4 + (c4 << 16);
+    w = x1 - x0 + 1;
+    h = y1 - y0 + 1;
+    p = (BYTE *)mem_lock(dib) + 0x428;
+    p += (399 - y0) * 640 + x0;
+    __asm {
+        pushfd
+        pushad
+        cld
+        mov edi, p
+        mov eax, c4
+        mov edx, h
+    L1:
+        push edi
+        mov ecx, w
+        shr ecx, 1
+        jnc L2
+        stosb
+    L2:
+        shr ecx, 1
+        jnc L3
+        stosw
+    L3:
+        rep stosd
+        pop edi
+        sub edi, 640
+        dec edx
+        jnz L1
+        popad
+        popfd
+    }
+    mem_unlock(dib);
+}

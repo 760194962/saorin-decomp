@@ -8,7 +8,6 @@ extern Pal   g_pal_target[16];
 extern WORD  g_low, g_bpp, g_fade_steps, g_mode, g_41BDA0, g_msg_end;
 extern BYTE  g_pal_shown, g_41BD3A, g_disc_key[];
 extern int   g_disc_drive;
-
 void    pal_black(void), pal_dim(void), pal_apply(void), pal_save(void), pal_restore(void);
 void    pal_white_out(short n), pal_white_in(short n), pal_fade_in(short n), pal_fade_out(short n);
 void    pal_mix_nopresent(short a, short b);
@@ -19,7 +18,7 @@ HGLOBAL pak_load(char *name, DWORD *size);
 int     lfg_draw(HGLOBAL dst, HGLOBAL src, short x, short y);
 void    present_all(RECT *r);
 void    wait_ticks(short n), wait_confirm(void), input_clear(void);
-void    cd_play_once(BYTE n), cd_stop(void), cd_pause_mark(void), cd_stop2(void);
+void    cd_play_once(BYTE n), cd_stop(void), cd_pause_mark(void), cd_fade_out(void);
 DWORD   tick_now(void);
 void    wait_since(DWORD t, short n);
 short   wait_since_key(DWORD t, short n);
@@ -41,16 +40,24 @@ void    leaf_logo(void), gallery(void);
 // FUNCTION 0x40CC40
 short opening_movie(void)
 {
-    char    name[80];
-    HGLOBAL pic[9];
-    RECT    r;
+    short n;
     HGLOBAL h;
-    DWORD   size, t;
-    short   i, j, k, n, level;
+    RECT r;
+    char name[80];
+    extern int q_2,q_1;
+    HGLOBAL pic[9];
+    DWORD size;
+    short i;
+    short j;
+    extern int q_4,q_3;
+    short level;
+    extern int q_6,q_5;
+    DWORD t;
+    short k;
 
     pal_black();
     t = tick_now();
-    cd_play_once(15);
+    cd_play_once(1);
     if (wait_since_key(t, 30))
         return 0;
     input_clear();
@@ -198,4 +205,3 @@ short opening_movie(void)
     pal_dim();
     return 1;
 }
-

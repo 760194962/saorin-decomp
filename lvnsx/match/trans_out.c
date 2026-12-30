@@ -30,6 +30,7 @@ void out_3(void)
     rect_set(&g_dirty_rect, 640, 400, 0, 0);
     g_rand_used = 1;
     for (n = 0; n < 1000; n++) {
+        random_byte(2);
         x = random_byte(2) * 40 / 256;
         y = random_byte(2) * 25 / 256;
         k = y * 40 + x;
@@ -54,7 +55,7 @@ void out_3(void)
         mov edi, dst
         add edi, off
         mov ecx, 16
-        xor eax, eax
+        mov eax, 10101010h
     L1:
         stosd
         stosd
@@ -76,6 +77,7 @@ void out_3(void)
     mem_unlock(g_front_buffer);
     buffer_clear(g_back_buffer);
     g_state.chr_r = g_state.chr_c = g_state.chr_l = 0xFF;
+    g_state.chr2_r = g_state.chr2_c = g_state.chr2_l = 0xFF;
 }
 
 // FUNCTION 0x40F600
@@ -96,7 +98,7 @@ void out_4(void)
         cld
         mov edi, q
         mov ebx, 12
-        xor eax, eax
+        mov eax, 10101010h
     L1:
         mov ecx, 20
     L2:
@@ -119,7 +121,7 @@ void out_4(void)
         mov edi, p
         mov edx, n
         xor dh, dh
-        xor al, al
+        mov eax, 10101010h
     L3:
         cmp dl, 16
         jge L6
@@ -230,6 +232,7 @@ void out_4(void)
     mem_unlock(g_front_buffer);
     buffer_clear(g_back_buffer);
     g_state.chr_r = g_state.chr_c = g_state.chr_l = 0xFF;
+    g_state.chr2_r = g_state.chr2_c = g_state.chr2_l = 0xFF;
 }
 
 // FUNCTION 0x40F800
@@ -252,7 +255,7 @@ void out_5(void)
         pushad
         cld
         mov edi, p
-        xor eax, eax
+        mov eax, 10101010h
         mov ecx, 12
     L1:
         stosb
@@ -269,7 +272,7 @@ void out_5(void)
         mov edi, p
         mov edx, n
         xor dh, dh
-        xor al, al
+        mov eax, 10101010h
     L2:
         cmp dl, 16
         jge L4
@@ -362,6 +365,7 @@ void out_5(void)
     mem_unlock(g_front_buffer);
     buffer_clear(g_back_buffer);
     g_state.chr_r = g_state.chr_c = g_state.chr_l = 0xFF;
+    g_state.chr2_r = g_state.chr2_c = g_state.chr2_l = 0xFF;
 }
 
 // FUNCTION 0x40FAA0
@@ -387,7 +391,7 @@ void out_8(void)
         mov edi, dst
         add edi, off
         mov ecx, 400
-        xor eax, eax
+        mov eax, 10101010h
     L1:
         stosb
         add edi, 639
@@ -404,6 +408,7 @@ void out_8(void)
     mem_unlock(g_front_buffer);
     buffer_clear(g_back_buffer);
     g_state.chr_r = g_state.chr_c = g_state.chr_l = 0xFF;
+    g_state.chr2_r = g_state.chr2_c = g_state.chr2_l = 0xFF;
 }
 
 // FUNCTION 0x40FBD0
@@ -429,7 +434,7 @@ void out_9(void)
         mov edi, dst
         add edi, off
         mov ecx, 100
-        xor eax, eax
+        mov eax, 10101010h
     L1:
         stosb
         add edi, 3
@@ -452,6 +457,7 @@ void out_9(void)
     mem_unlock(g_front_buffer);
     buffer_clear(g_back_buffer);
     g_state.chr_r = g_state.chr_c = g_state.chr_l = 0xFF;
+    g_state.chr2_r = g_state.chr2_c = g_state.chr2_l = 0xFF;
 }
 
 // FUNCTION 0x40FD30
@@ -464,7 +470,7 @@ void out_10(void)
     pal_apply();
     dst = (BYTE *)mem_lock(g_front_buffer) + 0x428;
     src = (BYTE *)mem_lock(g_back_buffer) + 0x428;
-    for (i = 15; i >= 0; i--) {
+    for (i = 15; i >= 0; i -= 2) {
         t = tick_now();
         h = i * 400 / 16;
         rest = 400 - h;
@@ -481,7 +487,7 @@ void out_10(void)
         mov ecx, top
         or ecx, ecx
         je L1
-        xor eax, eax
+        mov eax, 10101010h
         rep stosd
     L1:
         mov ebx, h
@@ -506,7 +512,7 @@ void out_10(void)
         mov ecx, bottom
         or ecx, ecx
         je L4
-        xor eax, eax
+        mov eax, 10101010h
         rep stosd
     L4:
         popad

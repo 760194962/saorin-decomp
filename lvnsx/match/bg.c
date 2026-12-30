@@ -5,7 +5,7 @@
 typedef struct { BYTE r, g, b, f; } Pal;
 typedef struct { BYTE no, pal[3][3]; } BgEntry;
 
-extern HGLOBAL g_bg_image, g_chr_image[8];
+extern HGLOBAL g_bg_image[1], g_chr_image[8];    /* an array (or a struct): the code never keeps it in a register */
 extern Pal     g_pal_target[16], g_pal_chr[16], g_pal_blank[16];
 extern BgEntry g_bg_table[];
 extern WORD    g_41BB12, g_41BB10, g_mode, g_41BAEC, g_rand_used, g_41BDAE;
@@ -30,26 +30,26 @@ extern int ctx_bg_load_0,ctx_bg_load_1,ctx_bg_load_2,ctx_bg_load_3,ctx_bg_load_4
 void bg_restore(BYTE pos)
 {
     pal_copy(g_pal_target, g_pal_chr);
-    if (g_bg_image) {
+    if (g_bg_image[0]) {
         switch (pos) {
         case 0:
-            raw_to_buffer(g_back_buffer, g_bg_image);
+            raw_to_buffer(g_back_buffer, g_bg_image[0]);
             g_state.a54 = g_state.bg_no;
             g_state.chr_r = g_state.chr_c = g_state.chr_l = 0xFF;
             g_state.chr2_r = g_state.chr2_c = g_state.chr2_l = 0xFF;
             break;
         case 1:
-            raw_to_buffer_half(g_back_buffer, g_bg_image, 0);
+            raw_to_buffer_half(g_back_buffer, g_bg_image[0], 0);
             g_state.chr_r = 0xFF;
             g_state.chr2_r = 0xFF;
             break;
         case 2:
-            raw_to_buffer_half(g_back_buffer, g_bg_image, 320);
+            raw_to_buffer_half(g_back_buffer, g_bg_image[0], 320);
             g_state.chr_c = 0xFF;
             g_state.chr2_c = 0xFF;
             break;
         case 3:
-            raw_to_buffer_half(g_back_buffer, g_bg_image, 160);
+            raw_to_buffer_half(g_back_buffer, g_bg_image[0], 160);
             g_state.chr_r = g_state.chr_c = g_state.chr_l = 0xFF;
             g_state.chr2_r = g_state.chr2_c = g_state.chr2_l = 0xFF;
             break;

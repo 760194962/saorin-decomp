@@ -27,7 +27,7 @@ extern WORD g_cursor_on;
 extern BYTE *g_front_bmi;
 extern WORD g_ov_wrapped;
 extern WORD g_ov_margin_x;
-extern HGLOBAL g_msg_data;
+extern HGLOBAL g_scn_text;
 extern WORD g_bpp;
 
 extern void (*g_overlay_step)(void);
@@ -60,7 +60,7 @@ CTX(5, 8, wait_icon_draw)
 // FUNCTION 0x409320
 void msg_overlay_init(WORD x, WORD y, BYTE *src, WORD col, WORD shadow)
 {
-    g_ov_offset = src - (BYTE *)mem_lock_once(g_msg_data);
+    g_ov_offset = src - (BYTE *)mem_lock_once(g_scn_text);
     g_ov_margin_x = g_cursor_x = x;
     g_ov_start_y = g_cursor_y = y;
     g_ov_col = col;

@@ -32,6 +32,7 @@ void in_3(void)
     rect_set(&g_dirty_rect, 640, 400, 0, 0);
     g_rand_used = 1;
     for (n = 0; n < 1000; n++) {
+        random_byte(2);
         x = random_byte(2) * 40 / 256;
         y = random_byte(2) * 25 / 256;
         k = y * 40 + x;
@@ -58,7 +59,7 @@ void in_3(void)
         mov esi, src
         add esi, off
         mov ecx, 16
-        xor eax, eax
+        mov eax, 10101010h
     L1:
         movsd
         movsd
