@@ -10,6 +10,7 @@ void ov_init(const char *save_dir);     /* what the menu kept; the fonts are kno
 void ov_ask(const char *sjis, int buttons, int yes_no);   /* a message box: OK (and cancel) */
 int  ov_answer(void);                  /* the button chosen, 0 or 1; -1 while there is none */
 void ov_ask_close(void);
+int  ov_vk_of_button(int b);           /* a controller's button as the key it stands for, or 0 */
 void ov_tick(void);                    /* now and then: moves the pointer */
 void ov_draw(uint32_t *argb);          /* over a copy of the 640x480 picture, never into the game's own */
 int  ov_is_open(void);
@@ -30,6 +31,11 @@ int  rc_menu(void);                    /* the menu bar the game has set: 101 the
 int  rc_menu_checked(int id);
 void rc_command(int id);               /* an item of it is chosen */
 void rc_apply_video(void);
+/* for launcher.c, before the game runs */
+void rc_picture(const uint32_t *argb);  /* 640 x SCR_H, shown at once */
+void rc_script(void);                  /* RC_KEYS and RC_SHOTS (testing) */
+void rc_close(void);                   /* the window was closed */
+int  rc_closing(void);
 #ifdef LVNSX
 /* lvnsx_save.c: saved games, slots 1..LV_SLOTS */
 #define LV_SLOTS 10

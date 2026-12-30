@@ -5,7 +5,7 @@
 /* SAORIN.EXE from its decompiled sources (match/, translated by tools/port.py) on the Windows of win32.c;
  * with LVNSX defined, the bonus scenario LVNSX.EXE (lvnsx/exe.c, see recomp_rt.h) instead.
  *
- *   saorin --dir <game directory> [--save <dir>] [--font <ttf>] [--scale n]
+ *   saorin --dir <game directory> [--save <dir>] [--font <ttf>] [--scale n] [--back <program>]
  *
  * The game directory is only read; what the game writes goes to the save directory. */
 #ifdef LVNSX
@@ -20,6 +20,7 @@
 #include "audio.h"
 #include "disc.h"
 #include "font.h"
+#include "launcher.h"
 #include "overlay.h"
 
 #include <SDL.h>
@@ -71,6 +72,7 @@ static int cannot_start(const char *why, const char *dir) {
 int main(int argc, char **argv) {
     const char *dir = ".", *save = "save", *font = NULL;
     int scale = 1;
+    const char *back = NULL;
 #ifdef __SWITCH__
     dir = "sdmc:/switch/saorin-nx";   /* the game files go here; saves in its save folder */
     save = "sdmc:/switch/saorin-nx/save";
@@ -79,9 +81,11 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[i], "--dir") && i + 1 < argc) dir = argv[++i];
         else if (!strcmp(argv[i], "--save") && i + 1 < argc) save = argv[++i];
         else if (!strcmp(argv[i], "--font") && i + 1 < argc) font = argv[++i];
+        else if (!strcmp(argv[i], "--back") && i + 1 < argc) back = argv[++i];
         else if (!strcmp(argv[i], "--scale") && i + 1 < argc) scale = atoi(argv[++i]);
     }
     if (scale < 1) scale = 1;
+    if (back) next_back(back, dir, save);   /* the choice of the programs, when this one ends */
 
     char err[256] = "the program was not found";
     int ok = 0;
@@ -101,7 +105,9 @@ int main(int argc, char **argv) {
     if (!ok) {
         char why[300];
         snprintf(why, sizeof why, "%s (" EXE_NAME ")", err);
-        return cannot_start(why, dir);
+        cannot_start(why, dir);
+        next_go();
+        return 1;
     }
 
     SDL_SetMainReady();
@@ -127,6 +133,13 @@ int main(int argc, char **argv) {
     lv_init(save);
 #endif
     rc_apply_video();
+#ifndef LVNSX
+    if (launcher(argc > 0 ? argv[0] : NULL, dir, save)) {
+        rc_win32_quit();
+        next_go();
+        return 0;
+    }
+#endif
     if (audio_init(dir) == 0) {
         if (disc_open_dir(&g_disc, dir) == 0) audio_use_disc(&g_disc);
     }
@@ -140,5 +153,6 @@ int main(int argc, char **argv) {
 #endif
     audio_quit();
     rc_win32_quit();
+    next_go();
     return 0;
 }

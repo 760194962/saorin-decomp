@@ -269,7 +269,7 @@ void ov_tick(void) {
     rc_mouse_move((int)fx, (int)fy);
 }
 
-static int vk_of_button(int b) {
+int ov_vk_of_button(int b) {
 #ifdef __SWITCH__
     /* SDL names buttons by Xbox position; the Switch's labels are the other way round */
     if (b == SDL_CONTROLLER_BUTTON_A) b = SDL_CONTROLLER_BUTTON_B;
@@ -302,7 +302,7 @@ int ov_event(const SDL_Event *e) {
         }
         return 1;
     case SDL_CONTROLLERBUTTONDOWN: case SDL_CONTROLLERBUTTONUP: {
-        int down = e->type == SDL_CONTROLLERBUTTONDOWN, b = e->cbutton.button, vk = vk_of_button(b);
+        int down = e->type == SDL_CONTROLLERBUTTONDOWN, b = e->cbutton.button, vk = ov_vk_of_button(b);
         if (down && (b == SDL_CONTROLLER_BUTTON_START || b == SDL_CONTROLLER_BUTTON_BACK)) toggle_menu();
         else if (vk && ov_is_open()) { if (down) menu_key(vk); }
         else if (vk) hold(vk, down);

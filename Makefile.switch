@@ -39,7 +39,7 @@ else
 GEN_DIR    := gen
 GEN_FILES  := $(notdir $(wildcard $(ROOT)/match/*.c)) calls.c
 endif
-PORT_FILES := main.c rt.c win32.c overlay.c disc.c audio.c font.c lvnsx_save.c
+PORT_FILES := main.c rt.c win32.c overlay.c disc.c audio.c font.c launcher.c lvnsx_save.c
 WA_FLAGS   := -w -fsigned-char -fwrapv -fno-strict-aliasing
 
 ARCH     := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE

@@ -37,11 +37,14 @@ gcc -DLVNSX -O2 -w -fsigned-char -fwrapv -fno-strict-aliasing -Iport $(sdl2-conf
 
 自己编译：`make -f Makefile.switch`，再加 `PROGRAM=lvnsx` 做第二个，或直接用 GitHub Actions 的产物（两个都在里面）。
 
-`lvnsx-nx.nro` 放进 `sdmc:/switch/lvnsx-nx/`（和 `saorin-nx.nro` 同一个文件夹时，Homebrew Menu 只显示后者），其余都放进 `sdmc:/switch/saorin-nx/`
-（两个程序都从这里读）：`saorin-nx.nro`、`SAORIN.EXE`、`LVNSX.EXE`（打过 `_inmm.dll` 音乐补丁的也能用）、全部 `.PAK`。
+全部放进 `sdmc:/switch/saorin-nx/`：`saorin-nx.nro`、`lvnsx-nx.nro`、`SAORIN.EXE`、`LVNSX.EXE`（打过 `_inmm.dll` 音乐补丁的也能用）、全部 `.PAK`。
 音乐放在其中的 `music/`，名为 `Track02.mp3` 或 `02 Track 2.mp3`；也可以改放整张光盘的 cue/bin。「音楽の部屋」的原声 CD 放在 `ost/`（见下）。存档和移植菜单的设置（`port.cfg`）写在 `save/`。
 想换字体，把含日文的 `.ttc`/`.ttf`/`.otf`（如 `msgothic.ttc`）放在同一文件夹，在 ＋ 菜单的「フォント」里切换；没有就用系统自带的。
 原版指定的字体是「ＦＡ ぽぽる」：放了它（按文件里的字体名认，文件名随意）就默认用它，其次是 `msgothic.ttc`、`font.ttc`、`font.ttf`；在菜单里选过的优先。
+
+Homebrew Menu 只显示和文件夹同名的 `saorin-nx.nro`。它先出选择画面（`port/launcher.c`）：さおりんといっしょ!! 或「痕」－番外編－，←→ 选，
+A 进入，B 退出，也可以点；图标取自游戏文件夹里的 exe。选后者时换成同一文件夹的 `lvnsx-nx.nro`；游戏里选「終了」回到选择画面。
+没有 `lvnsx-nx.nro`、`LVNSX.EXE` 或 `MAXXDATA.PAK` 时不出选择画面，直接开始さおりん。在电脑上，`saorin` 旁边有 `lvnsx` 时也一样。
 
 | Switch | 键盘 | |
 |---|---|---|

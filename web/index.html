@@ -59,8 +59,8 @@
   <section>
     <h2>3. 放进 Switch</h2>
     <ul>
-      <li>解压到 SD 卡根目录，文件会落在 <code>/switch/saorin-nx/</code>；「痕」－番外編－ 的程序单独在 <code>/switch/lvnsx-nx/</code>，它也读 <code>saorin-nx</code> 里的游戏文件，两个文件夹都要留着。</li>
-      <li>按住 R 启动任意一个游戏，进入 Homebrew Menu，再选 さおりんといっしょ!! 或 「痕」－番外編－。</li>
+      <li>解压到 SD 卡根目录，文件都落在 <code>/switch/saorin-nx/</code>。旧版留下的 <code>/switch/lvnsx-nx/</code> 可以删掉，存档不在那里。</li>
+      <li>按住 R 启动任意一个游戏，进入 Homebrew Menu，再选 さおりんといっしょ!!。启动后先选玩哪一个：さおりんといっしょ!! 或「痕」－番外編－；游戏里选「終了」会回到这里，按 B 才退出。</li>
       <li>更新时直接覆盖即可，<code>save/</code> 里的存档不会被动到。</li>
     </ul>
     <table style="margin-top:14px">
@@ -310,9 +310,8 @@ $('build').onclick = async () => {
   $('build').disabled = true; bar.hidden = false; bar.value = 0; msg.className = ''; msg.textContent = '正在生成…';
   try {
     const list = [];
-    /* a folder each: the Homebrew Menu shows a folder with a program of the same name as that program alone.
-     * Both read the game files from DIR. */
-    for (const k of pack.lvnsx ? ['saorin', 'lvnsx'] : ['saorin']) list.push(['switch/' + k + '-nx/' + k + '-nx.nro', new Blob([withIcon(await nro(k), pack.icons[k])])]);
+    /* one folder: the Homebrew Menu shows only the program with the folder's name, and that one starts the other */
+    for (const k of pack.lvnsx ? ['saorin', 'lvnsx'] : ['saorin']) list.push([DIR + k + '-nx.nro', new Blob([withIcon(await nro(k), pack.icons[k])])]);
     pack.files.forEach((b, n) => { if (pack.lvnsx || (n !== 'LVNSX.EXE' && n !== 'MAXXDATA.PAK')) list.push([DIR + n, b]); });
     if ($('music').checked) for (const [n, b] of [...pack.music, ...(ost ? ost.files : [])]) list.push([DIR + n, b]);
     for (const f of fonts) list.push([DIR + f.name, f]);

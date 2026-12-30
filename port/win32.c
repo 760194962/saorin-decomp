@@ -11,6 +11,7 @@
 #include "audio.h"
 #include "font.h"
 #include "overlay.h"
+#include "launcher.h"
 
 #include <SDL.h>
 #include <ctype.h>
@@ -621,6 +622,7 @@ static void pump(void) {
     if (g_quit && SDL_GetTicks() - g_quit_at > 3000) {   /* some loops (the manual's) do not look whether the program is to end */
         audio_quit();
         rc_win32_quit();
+        next_go();
         exit(0);
     }
     script_keys();
@@ -1169,7 +1171,7 @@ void x86_api(int i) {
     }
     case API_WideCharToMultiByte: r = 0; break;
     case API_GetCurrentProcess: r = 0xffffffffu; break;
-    case API_TerminateProcess: case API_ExitProcess: audio_quit(); rc_win32_quit(); exit(0);
+    case API_TerminateProcess: case API_ExitProcess: audio_quit(); rc_win32_quit(); next_go(); exit(0);
     case API_UnhandledExceptionFilter: case API_RtlUnwind: case API_GetProcAddress: case API_LoadLibraryA: r = 0; break;
     case API_WriteFile: {
         char buf[512]; uint32_t n = ARG(2), k = n < sizeof buf - 1 ? n : (uint32_t)sizeof buf - 1;
@@ -1297,6 +1299,10 @@ void rc_release_keys(void) {
     if (g_keys[2] & 0x80) { g_keys[2] = 0; post(0x205, 0, g_mouse_lp); }
 }
 
+void rc_picture(const uint32_t *argb) { memcpy(g_fb, argb, sizeof(uint32_t) * 640 * SCR_H); present(); }
+void rc_script(void) { script_keys(); shots(); }
+void rc_close(void) { g_quit = 1; g_quit_at = SDL_GetTicks(); }
+int rc_closing(void) { return g_quit; }
 void rc_apply_video(void) {
     if (!g_win || !g_ren || !g_tex) return;
     int m = ov_scale_mode();
