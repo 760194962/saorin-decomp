@@ -115,6 +115,9 @@ static uint32_t heap_size(uint32_t a) { int i = blk_find(a); return i < 0 ? 0 : 
 
 /* ---- handles ---- */
 enum { H_NONE, H_FONT, H_PAL, H_SEM, H_DC, H_MENU, H_HEAP, H_FILE, H_WAVE };
+#ifdef LVNSX
+static void use_cursor(void);
+#endif
 typedef struct { int type; int font_h; uint32_t pal[256]; int npal; FILE *fp; char *save_to; } HObj;
 #define NH 256
 static HObj g_h[NH];
@@ -953,7 +956,12 @@ void x86_api(int i) {
     }
     /* USER32: the window */
     case API_RegisterClassExA: g_wndproc = RD(ARG(0) + 8, 4); r = 0xc001; break;
-    case API_LoadIconA: case API_LoadCursorA: r = 0x00b00010u; break;
+#ifdef LVNSX
+    case API_LoadCursorA: use_cursor(); r = 0x00b00010u; break;   /* the class's pointer: MAX_CURSOR, the only one */
+    case API_LoadIconA: r = 0x00b00010u; break;
+#else
+    case API_LoadIconA: case API_LoadCursorA: r = 0x00b00010u; break;   /* the arrow of Windows */
+#endif
     case API_GetSystemMetrics:
         switch (ARG(0)) { case 0: r = 1920; break; case 1: r = 1080; break; case 4: r = 19; break; case 5: case 6: r = 1; break;
                           case 7: case 8: r = 3; break; case 15: r = 19; break; case 32: case 33: r = 4; break; default: r = 0; break; }
@@ -1313,9 +1321,42 @@ void rc_apply_video(void) {
     present();
 }
 
+#ifdef LVNSX
+/* The pointer of the window's class is the exe's own, a quill of 32x32 in black and white (resource type 1).
+ * A mouse gets it from SDL; the stick's pointer is drawn with it (overlay.c). */
+static void use_cursor(void) {
+    uint32_t pe = RC_IMG_VA + RD(RC_IMG_VA + 60, 4), dir = RC_IMG_VA + RD(pe + 24 + 112, 4), at = dir, to = 0;
+    if (dir == RC_IMG_VA) return;
+    for (int level = 0; level < 3; level++) {   /* the type, the name, the language */
+        uint32_t n = RD(at + 12, 2) + RD(at + 14, 2), i = 0;
+        while (i < n && level == 0 && RD(at + 16 + 8 * i, 4) != 1) i++;
+        if (i >= n) return;
+        to = RD(at + 20 + 8 * i, 4);
+        if ((to >> 31) != (level < 2)) return;
+        at = dir + (to & 0x7fffffffu);
+    }
+    uint32_t b = RC_IMG_VA + RD(at, 4), w = RD(b + 8, 4), h = RD(b + 12, 4) / 2, x = b + 4 + 40 + 8, a = x + 128;
+    if (RD(at + 4, 4) < 4 + 40 + 8 + 256 || w != 32 || h != 32 || RD(b + 18, 2) != 1) return;
+    uint8_t pix[32 * 32], data[128], mask[128];   /* 0 clear, 1 black, 2 white */
+    memset(data, 0, sizeof data); memset(mask, 0, sizeof mask);
+    for (int j = 0; j < 32; j++)
+        for (int i = 0; i < 32; i++) {
+            uint32_t o = (uint32_t)(31 - j) * 4 + (uint32_t)i / 8, bit = 0x80u >> (i & 7);
+            int clear = (RD(a + o, 1) & bit) != 0, white = (RD(x + o, 1) & bit) != 0;
+            pix[j * 32 + i] = clear ? (white ? 1 : 0) : white ? 2 : 1;   /* "invert" has no place here: black */
+            if (pix[j * 32 + i]) mask[j * 4 + i / 8] |= (uint8_t)bit;
+            if (pix[j * 32 + i] == 1) data[j * 4 + i / 8] |= (uint8_t)bit;
+        }
+    ov_cursor(pix, (int)RD(b, 2), (int)RD(b + 2, 2));
+    SDL_Cursor *c = SDL_CreateCursor(data, mask, 32, 32, (int)RD(b, 2), (int)RD(b + 2, 2));
+    if (c) SDL_SetCursor(c);
+}
+#endif
+
 void rc_win32_quit(void) {
     if (g_tex) SDL_DestroyTexture(g_tex);
     if (g_ren) SDL_DestroyRenderer(g_ren);
     if (g_win) SDL_DestroyWindow(g_win);
     SDL_Quit();
+    wa_font_quit();   /* the next program of the same process could not open the system's font otherwise */
 }

@@ -86,6 +86,8 @@ static void cfg_save(void) {
 void ov_init(const char *save_dir) {
     char l[300]; int v;
     snprintf(s_cfg, sizeof s_cfg, "%s/port.cfg", save_dir);
+    { int x, y; const char *e = getenv("RC_POINTER");   /* tests: the stick's pointer at x,y, without a stick */
+      if (e && sscanf(e, "%d,%d", &x, &y) == 2) { rc_mouse_move(x, y); s_pointer = 1; } }
     FILE *f = fopen(s_cfg, "r");
     if (!f) return;
     while (fgets(l, sizeof l, f)) {
@@ -405,8 +407,19 @@ static void draw_ask(uint32_t *p) {
         if (i == s_ask.sel) print(p, ask_button_x(i) - 24, y + s_ask.lines * AROW + 14, 0xffffe060u, "＞");
     }
 }
+static uint8_t s_cur[32 * 32];
+static int s_cur_on, s_cur_x, s_cur_y;
+void ov_cursor(const unsigned char *pix, int hot_x, int hot_y) { memcpy(s_cur, pix, sizeof s_cur); s_cur_x = hot_x; s_cur_y = hot_y; s_cur_on = 1; }
 static void draw_pointer(uint32_t *p) {
     int x0, y0; rc_mouse_get(&x0, &y0);
+    if (s_cur_on) {   /* the program's own */
+        for (int j = 0; j < 32; j++)
+            for (int i = 0; i < 32; i++) {
+                int x = x0 - s_cur_x + i, y = y0 - s_cur_y + j, c = s_cur[j * 32 + i];
+                if (c && x >= 0 && x < 640 && y >= 0 && y < SCR_H) p[y * 640 + x] = c == 2 ? 0xffffffffu : 0xff000000u;
+            }
+        return;
+    }
     for (int r = 0; r < 20; r++)
         for (int c = 0; c <= r * 2 / 3; c++) {
             int x = x0 + c, y = y0 + r;

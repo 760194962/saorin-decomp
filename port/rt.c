@@ -42,6 +42,7 @@ int rc_load_image(const uint8_t *pe, size_t len, char *err, size_t errlen) {
     rc_stk = (uint8_t *)calloc(1, RC_STK_TOP - RC_STK_LO);
     if (!rc_img || !rc_heap || !rc_stk) { snprintf(err, errlen, "out of memory"); return -1; }
     uint32_t nsec = U16(h + 6), first = h + 24 + U16(h + 20);
+    { uint32_t hn = U32(h + 24 + 60); memcpy(rc_img, pe, hn < 0x1000u && hn <= len ? hn : 0); }   /* the headers, as Windows maps them: the resources are found from there */
     for (uint32_t i = 0; i < nsec; i++) {
         uint32_t o = first + 40 * i, va = U32(o + 12), n = U32(o + 16), from = U32(o + 20);
         if (from > len || n > len - from || va > 0x80000u || n > 0x80000u - va) { snprintf(err, errlen, EXE_NAME " is damaged"); return -1; }

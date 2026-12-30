@@ -148,7 +148,7 @@ def port_only(path, text):
             raise Err("%s: %r is not there once" % (path, old))
         text = text.replace(old, new)
     name = os.path.basename(path)
-    if name == "leaf_logo.c":     # the slow steps of a 1996 PC filled the tune; now the finished logo waits for its end
+    if name == "leaf_logo.c":     # only the port: the finished logo waits for the end of its tune, where the exe waits 1 s and stops it
         put("leaf_logo_wait((int)&g, 1000);", "b = LogoWait();\n        leaf_logo_wait((int)&g, b);")
     elif name == "gallery.c":     # the music room asks for another CD: while it is open the tracks come from there
         put("    g_cd_mode = 1;\n", "    g_cd_mode = 1;\n    OtherCd(1);\n")

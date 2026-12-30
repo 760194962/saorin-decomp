@@ -14,6 +14,7 @@ int  ov_vk_of_button(int b);           /* a controller's button as the key it st
 void ov_tick(void);                    /* now and then: moves the pointer */
 void ov_draw(uint32_t *argb);          /* over a copy of the 640x480 picture, never into the game's own */
 int  ov_is_open(void);
+void ov_cursor(const unsigned char *pix, int hot_x, int hot_y);   /* the program's own pointer, 32x32: 0 clear, 1 black, 2 white */
 int  ov_cursor_active(void);           /* the stick is the pointer: keep repainting */
 void ov_notice(const char *utf8);      /* a line at the top of the picture for a few seconds */
 int  ov_notice_active(void);

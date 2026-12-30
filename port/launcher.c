@@ -166,7 +166,16 @@ static void text(uint32_t *p, int x, int y, uint32_t c, const char *utf8, int ce
     char s[96];
     wa_text_from_utf8(s, sizeof s, utf8);
     if (centre) x -= (int)strlen(s) * 5;     /* 10 for each byte: half a cell */
-    wa_text_draw(p, 640, SCR_H, x, y, s, 60, 20, 20, c, 0xff000000u);
+    /* a cell each; the brackets against the letters they hold, wherever the font puts them in their cell */
+    for (const unsigned char *q = (const unsigned char *)s; *q; x += q[0] >= 0x80 ? 20 : 10, q += q[0] >= 0x80 ? 2 : 1) {
+        char one[3] = { (char)q[0], q[0] >= 0x80 ? (char)q[1] : 0, 0 };
+        unsigned code = q[0] >= 0x80 ? (unsigned)q[0] << 8 | q[1] : q[0];
+        WaGlyph g;
+        int dx = 0;
+        if ((code == 0x8175 || code == 0x8176) && wa_font_glyph((uint16_t)code, 20, &g) == 0)
+            dx = code == 0x8175 ? 19 - g.ox - g.w : 1 - g.ox;
+        wa_text_draw(p, 640, SCR_H, x + dx, y, one, 1, 20, 20, c, 0xff000000u);
+    }
 }
 static void draw(uint32_t *p, int sel) {
     for (int y = 0; y < SCR_H; y++) box(p, 0, y, 640, 1, 0xff000000u | (uint32_t)(0x14 + y / 40) << 16 | (uint32_t)(0x16 + y / 40) << 8 | (uint32_t)(0x20 + y / 24));
