@@ -1,5 +1,5 @@
 /* The Windows functions SAORIN.EXE and, further down, LVNSX.EXE call: X(name, number of arguments).  Done in win32.c.
- * LogoWait, OtherCd and PointerInUse are no functions of Windows: tools/port.py puts them in. */
+ * LogoWait, OtherCd, PointerInUse and PokeKey are no functions of Windows: tools/port.py puts them in. */
 X(AnimatePalette, 4)
 X(BeginPaint, 2)
 X(ClientToScreen, 2)
@@ -48,6 +48,7 @@ X(OpenFile, 3)
 X(OtherCd, 1)
 X(PeekMessageA, 5)
 X(PointerInUse, 0)
+X(PokeKey, 0)
 X(PostMessageA, 4)
 X(PostQuitMessage, 1)
 X(RealizePalette, 1)

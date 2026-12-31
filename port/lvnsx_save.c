@@ -7,6 +7,7 @@
 #ifdef LVNSX
 #include "recomp_rt.h"
 #include "overlay.h"
+#include "lvnsx_port.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -75,6 +76,7 @@ void lv_poll(void) {
 static int restore(void) {
     uint32_t a = (uint32_t)s_load, one = 1;
     s_load = 0;
+    play_forget();
     if ((rc_callback(0x4048d0, 1, &a) & 0xffff) != 1) { ov_notice("読み込めませんでした"); return 0; }
     rc_callback(0x40aed0, 0, NULL);
     rc_callback(0x40b240, 0, NULL);
@@ -98,6 +100,8 @@ int rc_hook(uint32_t fn) {
         s_noted = 1;
         return 0;
     }
+    if (!s_load && play_hook(fn)) done = 1;
+    else
     if (fn == 0x40b480) {
         s_noted = 0;
         if (s_load && mode() == 1) {

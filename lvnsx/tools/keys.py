@@ -30,16 +30,17 @@ def fuzz(seed, end):
         elif x<.77: o.append('%d:r:%d:%d'%((t,)+pt()))
         elif x<.90: a=pt(); o.append('%d:v:%d:%d'%((t,)+a)); t+=120; o.append('%d:t:%d:%d'%((t,)+a))
         elif x<.93: o.append('%d:v:%d:%d'%((t,)+pt()))
-        elif x<.95:                     # a switch of the port's menu: music, sounds, pointer
-            n=R.choice([2,3,6]); sc(58); t+=200
+        elif x<.95:                     # a value of the port's settings: music, sounds, the scaling
+            n=R.choice([0,1,6]); sc(58); t+=200
             for _ in range(n): sc(81); t+=200
-            sc(40); t+=200; sc(58)
+            sc(80); t+=200; sc(58)
         elif x<.97:                     # save or load, slot 1, 2; yes
-            n=R.choice([0,0,1]); sc(58); t+=200
-            for _ in range(n): sc(81); t+=200
+            n=R.choice([5,5,4]); sc(58); t+=200
+            for _ in range(n): sc(82); t+=200
             sc(40); t+=200
             if R.random()<.5: sc(81); t+=200
             sc(40); t+=200; sc(40); t+=200
+            if n==5: sc(58); t+=200
         else: t+=R.randrange(3000)
         t+=R.choice([150,250,400,900])
     return o

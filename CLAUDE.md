@@ -38,7 +38,8 @@
 - `LVNSX.EXE`：Switch 版从 `lvnsx/match/` 的源码编（`tools/port.py --lvnsx`，编译时加 `-DLVNSX -DLVNSX_SRC`）；翻译版只留作对照
   （`make -f Makefile.switch PROGRAM=lvnsx LVNSX_FROM=exe`）。翻译版：`tools/lvnsx.sh` 把整个 exe 翻成 `lvnsx/exe.c`（已提交，不要手改）。`port/` 是两个程序共用的，差别都在 `#ifdef LVNSX`：
   画面 640x400（`SCR_H`）、只有一个线程、消息由程序自己取，所以 `GetTickCount` 里不派发消息。只有它用的接口在 `api.h` 末尾。
-  移植菜单里的开关通过打开它原来的设置对话框生效（`win32.c` 的 `k_checks`）。改了 `port/` 后两个程序都要编译、都要跑。
+  番外編的设置页、按键页、存读档页和配置文件在 `port/lvnsx_menu.c`，自动阅读、快进、已读、跳过标志在 `port/lvnsx_play.c`
+  （`tools/port.py` 的 `AROUND` 让它知道哪些函数正在运行）；さおりん的菜单仍在 `overlay.c`。菜单用字按 `KNJ_ALL.KNJ` 的编号写在 `lvnsx_menu.c`，加了新字要补编号，否则日志里报 `[menu] no character`。改了 `port/` 后两个程序都要编译、都要跑。
 - 选择画面（`port/launcher.c`）在 `saorin-nx.nro` 里，两个程序没有合并：用 `envSetNextLoad` 互相启动，`--back` 是番外編的返回路径。
   所有正常结束的地方都要在释放画面和声音之后调用 `next_go()`；关窗口（`g_quit`）时不返回。
 - LVNSX 的存档（`port/lvnsx_save.c`）：`tools/lvnsx.sh` 里的 `HOOKS` 让翻译器在 4 个函数开头插入 `rc_hook()`。存的是 `0x41a440` 那块状态
@@ -47,7 +48,7 @@
 - 打包网页：`web/index.html`，Actions 用 `tools/packer.py` 把两个 NRO 内嵌进去，两个都放在 `switch/saorin-nx/`。改了文件名、文件大小检查或按键后要同步改它。
 - 屏幕是 256 色的：`g_idx` 存颜色号，换调色板时整屏重新上色，淡入淡出全靠它。
 - 按键状态按「已取出的消息」算，不按实际时刻算，否则快速按放会漏键。
-- 调试用的环境变量：`RC_MSGLOG=1`（番外編：每段文字开始时记下剧本位置和状态校验值，用来对照翻译版和源码版）、`RC_SHOTS=<目录>` 截图、`RC_SHOT_MS`、`RC_KEYS` 脚本按键（`ms:虚拟键` 直接给游戏；`ms:k:扫描码`、`ms:t:x:y` 是真按键和点击，会经过移植菜单和对话框）、`RC_CTL=<文件>` 运行中追加按键（格式见
+- 调试用的环境变量：`RC_MSGLOG=1`（番外編：每段文字开始时记下剧本位置和状态校验值，用来对照翻译版和源码版）、`RC_SHOTS=<目录>` 截图、`RC_SHOT_MS`、`RC_KEYS` 脚本按键（`ms:虚拟键` 直接给游戏；`ms:k:扫描码`、`ms:t:x:y` 是真按键和点击，会经过移植菜单和对话框；`ms:b:按钮:1或0` 是手柄按钮，100、101 是 ZL、ZR）、`RC_CTL=<文件>` 运行中追加按键（格式见
   `port/win32.c` 的 `script_keys`）、`RC_FAST=<倍速>`、`RC_POINTER=x,y`（不用摇杆，在该处画出摇杆指针）、`RC_FIXED_TIME`、`RC_TRACE=1`。
   逐帧比较两个版本用 `RC_VCLOCK=10`（假时钟，等消息和睡眠时才走，不真的等）、`RC_VEND`（结束毫秒）、`RC_VLOG=<文件>`（画面和声音的校验值），
   只属于番外編的 `RC_KEYS` 写法 `ms:c:地址:a:b`（调用游戏函数）、`ms:w:地址:值`（写一个字节）；右键点击是 `ms:r:x:y`。脚本见 `lvnsx/tools/compare.sh`。无窗口运行加 `SDL_VIDEODRIVER=dummy`。

@@ -34,6 +34,7 @@ int  rc_menu(void);                    /* the menu bar the game has set: 101 the
 int  rc_menu_checked(int id);
 void rc_command(int id);               /* an item of it is chosen */
 void rc_apply_video(void);
+void rc_poke(void);                    /* SAORIN.EXE: pokes the other player of the card game */
 /* for launcher.c, before the game runs */
 void rc_picture(const uint32_t *argb);  /* 640 x SCR_H, shown at once */
 void rc_script(void);                  /* RC_KEYS and RC_SHOTS (testing) */

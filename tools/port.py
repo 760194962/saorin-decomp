@@ -18,6 +18,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LVNSX = False       # --lvnsx: the sources of lvnsx/match (LVNSX.EXE), read through tools/lvnsx_inc and the C preprocessor
 API_SHORT = {"GetAsyncKeyState", "GetKeyState"}
 HOOKS = {0x401DB0, 0x404630, 0x40B480, 0x40E7A0}       # the same four as tools/lvnsx.sh gives the translated exe
+# port/lvnsx_play.c hears when these begin and end: the logo, the texts, the waits, the menus
+AROUND = {0x401BC0, 0x401DB0, 0x401F20, 0x404630, 0x40B480, 0x40B5F0, 0x40C3C0, 0x40E800, 0x40EA00, 0x410920, 0x410C10}
 PACK1 = {"AUXCAPS", "WAVEFORMATEX", "WAVEFORMAT", "PCMWAVEFORMAT", "WAVEHDR", "MCI_GENERIC_PARMS", "MCI_OPEN_PARMS",
          "MCI_PLAY_PARMS", "MCI_SEEK_PARMS", "MCI_SET_PARMS", "MCI_STATUS_PARMS"}      # mmsystem.h packs its structures
 
@@ -202,6 +204,19 @@ def port_only(path, text):
     elif name == "gallery.c":     # the music room asks for another CD: while it is open the tracks come from there
         put("    g_cd_mode = 1;\n", "    g_cd_mode = 1;\n    OtherCd(1);\n")
         put("    g_cd_mode = 0;\n", "    cd_stop(g_hwnd);\n    OtherCd(0);\n    g_cd_mode = 0;\n")
+        # a pointer at the edge scrolls the picture: not one that was never moved, nor where a finger was
+        put("extern int g_mouse_x;\n", "extern int g_mouse_x;\nextern int g_lbutton;\n")
+        put("        if (g >= 0 && (g <= 639 && (a >= 0 && a <= 63))) {\n",
+            "        if (!PointerInUse() || (PointerInUse() == 2 && !g_lbutton)) {\n            g = 320;\n            a = 240;\n        }\n"
+            "        if (g >= 0 && (g <= 639 && (a >= 0 && a <= 63))) {\n")
+    elif name == "card_input.c":  # a button for what only the mouse can do: to poke the other player
+        put("        if (n & 32) {\n            if (l == 24) {\n",
+            "        if (PokeKey()) {\n            wave_play(g_card_se_hit, 0);\n            g_card_pokes++;\n            card_talk_poke();\n            k = 30000;\n        }\n"
+            "        if (n & 32) {\n            if (l == 24) {\n")
+    elif name == "card_text.c":   # and again while she speaks
+        put("        p |= card_talk_step();\n        p |= card_face_blink();\n        if (g_text_key_wait == 1) {\n            card_face_set(0, 0);\n        } else {\n            card_face_set(0, 1);\n        }\n        if (g_redraw == 1) {\n            p = 1;\n            g_redraw = 0;\n        }\n        if (p == 1) {\n            card_draw();\n            p = 0;\n        }\n        if (g_text_key_wait == 1 && b != 1) {\n",
+            "        if (PokeKey()) {\n            g = g | 32;\n            f = 540;\n            a = 180;\n        }\n"
+            "        p |= card_talk_step();\n        p |= card_face_blink();\n        if (g_text_key_wait == 1) {\n            card_face_set(0, 0);\n        } else {\n            card_face_set(0, 1);\n        }\n        if (g_redraw == 1) {\n            p = 1;\n            g_redraw = 0;\n        }\n        if (p == 1) {\n            card_draw();\n            p = 0;\n        }\n        if (g_text_key_wait == 1 && b != 1) {\n")
     return without_a_mouse(text)
 
 
@@ -719,7 +734,16 @@ class Function:
     def text(self):
         self.ret = self.p.sig[self.name][0]
         self.body(self.node.body, 1)
-        o = ["/* 0x%06X */" % self.p.addr[self.name], proto(self.p, self.name) + "\n{"]
+        head, tail = proto(self.p, self.name), ""
+        if LVNSX and self.p.addr[self.name] in AROUND:
+            void, a = self.ret[0] == "void", "0x%xu" % self.p.addr[self.name]
+            args = ", ".join(n for n, _ in self.params)
+            inner = "static " + head.replace("s_%s(" % self.name, "in_%s(" % self.name, 1)
+            call = "in_%s(%s);" % (self.name, args)
+            tail = "\n%s\n{\n    uint32_t a[] = { %s };\n    rc_enter(%s, a);\n    %s%s\n    rc_leave(%s, a);\n%s}\n" % (
+                head, ", ".join("(uint32_t)" + n for n, _ in self.params) or "0", a, "" if void else "%s r = " % ctype(self.ret), call, a, "" if void else "    return r;\n")
+            head = inner
+        o = ["/* 0x%06X */" % self.p.addr[self.name], head + "\n{"]
         if LVNSX and self.p.addr[self.name] in HOOKS:      # port/lvnsx_save.c comes in here; 1: the function returns at once
             o.append("    if (rc_hook(0x%xu)) return%s;" % (self.p.addr[self.name], "" if self.ret[0] == "void" else " (%s)eax" % ctype(self.ret)))
         if self.framed:
@@ -741,7 +765,7 @@ class Function:
         o += self.out
         if not (self.out and re.match(r"    (return|\{.*return)", self.out[-1])):
             o.append("    " + self.leave("0" if self.ret[0] != "void" else None))
-        return "\n".join(o) + "\n}\n"
+        return "\n".join(o) + "\n}\n" + tail
 
 
 class Asm:
@@ -1046,6 +1070,8 @@ class Asm2:
 
 SRC_H = """
 int rc_hook(uint32_t fn);       /* port/lvnsx_save.c */
+void rc_enter(uint32_t fn, const uint32_t *args);   /* port/lvnsx_play.c */
+void rc_leave(uint32_t fn, const uint32_t *args);
 static inline uint32_t g_memset(uint32_t d, uint32_t v, uint32_t n) { for (uint32_t i = 0; i < n; i++) WR(d + i, 1, v); return d; }
 static inline uint32_t g_memcpy(uint32_t d, uint32_t s, uint32_t n) { for (uint32_t i = 0; i < n; i++) WR(d + i, 1, RD(s + i, 1)); return d; }
 static inline int32_t g_abs(uint32_t v) { return (int32_t)v < 0 ? -(int32_t)v : (int32_t)v; }

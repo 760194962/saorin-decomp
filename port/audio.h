@@ -18,7 +18,7 @@ int  audio_music_play(int track, int loop);   /* 0 = ok */
 void audio_other_cd(int on);                  /* 1: the tracks are those of the music CD in ost/, if there is one */
 void audio_music_set_volume(int v);           /* 0..256 */
 void audio_se_set_volume(int v);
-void audio_port_volume(int music, int se);    /* 0..10 each: the port's menu, on top of the game's own */
+void audio_port_volume(int music, int se);    /* 0..100 each: the port's menu, on top of the game's own */
 int  audio_track_length_ms(int track);         /* -1 if the track is missing */
 int  audio_has_track(int track);               /* only looks, does not read the track */
 void audio_music_stop(void);

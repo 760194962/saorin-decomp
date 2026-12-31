@@ -3,7 +3,7 @@ on: [push, workflow_dispatch]
 jobs:
   switch:
     runs-on: ubuntu-latest
-    container: devkitpro/devkita64:latest
+    container: devkitpro/devkita64:20260219
     steps:
       - uses: actions/checkout@v4
       - run: apt-get update && apt-get install -y --no-install-recommends python3-pycparser

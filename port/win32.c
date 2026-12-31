@@ -11,6 +11,9 @@
 #include "audio.h"
 #include "font.h"
 #include "overlay.h"
+#ifdef LVNSX
+#include "lvnsx_port.h"
+#endif
 #include "launcher.h"
 
 #include <SDL.h>
@@ -151,7 +154,10 @@ static int g_invalid;            /* WM_PAINT pending */
 static uint32_t g_dc_pal;        /* palette selected into the window DC */
 static uint32_t g_dc_font;
 static uint8_t g_keys[256];         /* the keys as they are */
-static int g_pointer_used;          /* chosen with the pointer last, not with the arrows */
+static int g_pointer_used;          /* chosen with the pointer last, not with the arrows; 2: a finger */
+static int g_touch;
+static uint32_t g_poke_at;          /* the button to poke the card game's other player, not yet asked for */
+void rc_poke(void) { g_poke_at = rc_ticks() | 1; }
 static uint8_t g_keys_seen[256];    /* and as of the last message taken, which is what GetKeyboardState tells */
 static uint32_t g_mouse_lp;      /* last mouse position, as WM_MOUSEMOVE's lParam */
 static int g_quit;
@@ -183,7 +189,9 @@ static uint32_t send(uint32_t msg, uint32_t wp, uint32_t lp) {
  * each time the program looks for a message and there is none, and by the length of its sleeps; so two builds that
  * do the same see the same times, and nothing waits for real.  RC_KEYS goes by it, the sound is mixed by it.
  * RC_VLOG=<file>: "<ms> fb|out <hash>" for every new picture (the program's own; with the port's menu on top),
- * and the sound (audio.c).  RC_VEND=<ms>: the end. */
+ * and the sound (audio.c).  RC_VEND=<ms>: the end.
+ * RC_VTILES=<file>: for every new picture of the program its time and a hash of each 20x20 square, to compare with
+ * the original exe when the two are not in step. */
 static uint32_t g_vstep, g_vt = 1000, g_vend;
 static FILE *g_vlog;
 static void vclock_init(void) {
@@ -204,12 +212,26 @@ static void vclock_move(uint32_t ms) {
     if (g_vend && g_vt >= g_vend) { if (g_vlog) fclose(g_vlog); exit(0); }
 }
 void rc_delay(uint32_t ms) { vclock_init(); if (g_vstep) vclock_move(ms); else SDL_Delay(ms); }
+static void vclock_tiles(const uint32_t *pix) {
+    static FILE *f; static int init;
+    if (!init) { init = 1; const char *e = getenv("RC_VTILES"); if (e) f = fopen(e, "wb"); }
+    if (!f) return;
+    uint64_t t[SCR_H / 20 * 32 + 1];
+    memset(t, 0, sizeof t);
+    t[0] = g_vt;
+    for (int y = 0; y < SCR_H; y++)
+        for (int x = 0; x < 640; x++) {
+            uint64_t k = (uint64_t)(y % 20 * 20 + x % 20 + 1) * 0x9e3779b97f4a7c15ull;
+            t[1 + y / 20 * 32 + x / 20] += (pix[y * 640 + x] & 0xffffffu) * ((k ^ k >> 29) | 1);
+        }
+    fwrite(t, sizeof t, 1, f);
+}
 static void vclock_picture(int which, const uint32_t *pix) {
     static uint64_t last[2];
     if (!g_vlog) return;
     uint64_t h = 1469598103934665603ull;
     for (int i = 0; i < 640 * SCR_H; i++) h = (h ^ (pix[i] & 0xffffffu)) * 1099511628211ull;
-    if (h != last[which]) { last[which] = h; fprintf(g_vlog, "%u %s %016llx\n", g_vt, which ? "out" : "fb", (unsigned long long)h); }
+    if (h != last[which]) { last[which] = h; if (!which) vclock_tiles(pix); fprintf(g_vlog, "%u %s %016llx\n", g_vt, which ? "out" : "fb", (unsigned long long)h); }
 }
 
 /* RC_SHOTS=<dir>: the screen saved every second (or every RC_SHOT_MS) as <dir>/NNNN.bmp (testing) */
@@ -252,7 +274,7 @@ static uint32_t to_game(int x, int y) {
     if (gx < 0) gx = 0;
     if (gx > 639) gx = 639;
     if (gy < 0) gy = 0;
-    if (gy > 479) gy = 479;
+    if (gy > SCR_H - 1) gy = SCR_H - 1;
     return ((uint32_t)gy << 16) | (uint16_t)gx;
 }
 #define RC_DST (layout(), &g_dst)
@@ -271,7 +293,12 @@ void rc_press(int button, int x, int y) {
 static uint32_t g_fb_hash, g_fb_changed;   /* when the picture last changed (RC_KEYS "s:") */
 static int g_dirty;                        /* painted since the last present */
 static uint64_t g_shown_at;                /* when the last present came back */
+static int g_frozen;
+#ifdef LVNSX
+void rc_freeze(int on) { g_frozen = on; }
+#endif
 static void present(void) {
+    if (g_frozen) { g_dirty = 1; return; }
     uint32_t h = 2166136261u;
     for (int i = 0; i < 640 * SCR_H; i += 7) h = (h ^ g_fb[i]) * 16777619u;
     if (h != g_fb_hash) { g_fb_hash = h; g_fb_changed = rc_ticks(); }
@@ -612,6 +639,16 @@ static void script_keys(void) {
             if (p) p++;
             continue;
         }
+        if (sscanf(p, "%u:b:%u:%u", &ms, &mx, &my) == 3) {   /* the controller's button (SDL's number as on a PC; 100, 101: ZL, ZR) down or up */
+            if (rc_ticks() < ms) break;
+            SDL_Event ev; memset(&ev, 0, sizeof ev);
+            if (mx >= 100) { ev.type = SDL_CONTROLLERAXISMOTION; ev.caxis.axis = (Uint8)(SDL_CONTROLLER_AXIS_TRIGGERLEFT + (int)mx - 100); ev.caxis.value = my ? 32767 : 0; }
+            else { ev.type = my ? SDL_CONTROLLERBUTTONDOWN : SDL_CONTROLLERBUTTONUP; ev.cbutton.button = (Uint8)mx; }
+            SDL_PushEvent(&ev);
+            p = strchr(p, ',');
+            if (p) p++;
+            continue;
+        }
 #ifdef LVNSX
         unsigned ca = 0, c0 = 0, c1 = 0;   /* "ms:c:address:a:b" calls a function of the program, "ms:w:address:n" writes a byte (hex) */
         if ((sscanf(p, "%u:c:%x:%x:%x", &ms, &ca, &c0, &c1) >= 2 || sscanf(p, "%u:w:%x:%x", &ms, &ca, &c0) == 3) && ca >= 0x401000u) {
@@ -673,6 +710,7 @@ static void pump(void) {
     ov_tick();
 #ifdef LVNSX
     lv_poll();
+    play_tick();
 #endif
     if (g_quit && rc_ticks() - g_quit_at > 3000) {   /* some loops (the manual's) do not look whether the program is to end */
         audio_quit();
@@ -698,6 +736,7 @@ static void pump(void) {
             break;
         }
         case SDL_MOUSEMOTION: {
+            g_touch = e.motion.which == SDL_TOUCH_MOUSEID;
             uint32_t mk = (g_keys[1] & 0x80 ? 1u : 0u) | (g_keys[2] & 0x80 ? 2u : 0u);
             g_mouse_lp = to_game(e.motion.x, e.motion.y);
             post(0x200, mk, g_mouse_lp);
@@ -705,6 +744,7 @@ static void pump(void) {
         }
         case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP: {
             int down = e.type == SDL_MOUSEBUTTONDOWN;
+            g_touch = e.button.which == SDL_TOUCH_MOUSEID;
             int b = e.button.button == SDL_BUTTON_LEFT ? 1 : e.button.button == SDL_BUTTON_RIGHT ? 2 : 0;
             if (!b) break;
             g_keys[b] = down ? 0x80 : 0;
@@ -747,7 +787,7 @@ static int take(uint32_t m, int remove) {
         else if (q->msg == 0x101 || q->msg == 0x105) k[q->wp & 255] &= 1;
         else if (q->msg >= 0x201 && q->msg <= 0x205) k[q->msg < 0x204 ? 1 : 2] = q->msg == 0x201 || q->msg == 0x204 ? 0x80 : 0;
         if (q->msg == 0x100 && q->wp >= 0x25 && q->wp <= 0x28) g_pointer_used = 0;
-        else if (q->msg >= 0x200 && q->msg <= 0x205) g_pointer_used = 1;
+        else if (q->msg >= 0x200 && q->msg <= 0x205) g_pointer_used = 1 + g_touch;
         g_qh = (g_qh + 1) % QN;
     }
     return 1;
@@ -792,21 +832,7 @@ static void turn(void) {
 }
 
 #ifdef LVNSX
-/* ---- the settings ----
- * The dialog MAX_DIALOG's check boxes and the program's variables they stand for (0x40dee0).  A choice in the
- * port's menu opens the dialog as the program's own menu does, changes the box and presses OK. */
-static const struct { uint32_t id, var; } k_checks[] = {
-    { 1003, 0x41c844u }, { 1002, 0x41c64cu }, { 1005, 0x41c644u } };   /* CD music, sounds, pointer goes to the choice */
-static uint32_t g_check[8], g_flip;
 int  rc_menu(void) { return 101; }
-int  rc_menu_checked(int id) {
-    for (int i = 0; i < 3; i++) if (k_checks[i].id == (uint32_t)id) return RD(k_checks[i].var, 2) == 1;
-    return 0;
-}
-void rc_command(int id) {
-    if (id >= 1000 && id < 1008) { g_flip = (uint32_t)id; id = 40020; }
-    post(0x111, (uint32_t)id, 0);
-}
 #else
 /* ---- the menu bar ---- */
 static int g_menu = 101;                                      /* 101 the program, 102 the card game, 103 the race */
@@ -1075,9 +1101,6 @@ void x86_api(int i) {
         g_dlg_ended = 0; g_dlg_result = 0; g_lb_n = 0; g_lb_sel = -1;
         uint32_t a[4] = { HWND_DLG, 0x110, 0, lp };
         rc_callback(proc, 4, a);
-#ifdef LVNSX
-        if (g_flip) { g_check[g_flip & 7] ^= 1; g_flip = 0; }
-#endif
         if (!g_dlg_ended) { uint32_t c[4] = { HWND_DLG, 0x111, 1, 0 }; rc_callback(proc, 4, c); }
         r = g_dlg_ended ? g_dlg_result : 1;
         break;
@@ -1087,8 +1110,6 @@ void x86_api(int i) {
         /* the dialog's list box */
         switch (ARG(2)) {
 #ifdef LVNSX
-        case 0xf0: r = g_check[ARG(1) & 7]; break;                               /* BM_GETCHECK */
-        case 0xf1: g_check[ARG(1) & 7] = ARG(3); r = 0; break;                    /* BM_SETCHECK */
 #endif
         case 0x180: r = g_lb_n < 64 ? (uint32_t)g_lb_n++ : 0xffffffffu; break;   /* LB_ADDSTRING */
         case 0x184: g_lb_n = 0; g_lb_sel = -1; r = 0; break;                      /* LB_RESETCONTENT */
@@ -1152,6 +1173,7 @@ void x86_api(int i) {
         r = g_keys[ARG(0) & 255] & 0x80 ? 0x8000u : 0; break;
     case API_GetInputState: run_messages(); r = g_keys[0x0d] >> 7 | g_keys[1] >> 7; break;
     case API_PointerInUse: r = (uint32_t)g_pointer_used; break;
+    case API_PokeKey: r = g_poke_at && rc_ticks() - g_poke_at < 300; g_poke_at = 0; break;    /* one pressed while nobody asked is lost */
     case API_OtherCd: audio_other_cd((int)ARG(0)); r = 0; break;
     case API_LogoWait: {   /* how long the finished logo stays: 1 s, or until its tune is over; the track ends in the CD's 2 s of silence */
         int left = audio_music_remaining_ms() - 2000;
@@ -1357,6 +1379,9 @@ void rc_mouse_at(int wx, int wy, int *x, int *y) { uint32_t l = to_game(wx, wy);
 
 void rc_mouse_get(int *x, int *y) { *x = (int)(g_mouse_lp & 0xffff); *y = (int)(g_mouse_lp >> 16); }
 
+#ifdef LVNSX
+void rc_drop_click(void) { g_keys[1] = 0; }
+#endif
 void rc_release_keys(void) {
     for (int vk = 3; vk < 256; vk++)
         if (g_keys[vk] & 0x80) { g_keys[vk] &= 1; post(0x101, (uint32_t)vk, 0xc0000001u); }
@@ -1411,6 +1436,9 @@ static void use_cursor(void) {
 #endif
 
 void rc_win32_quit(void) {
+#ifdef LVNSX
+    play_flush();
+#endif
     if (g_tex) SDL_DestroyTexture(g_tex);
     if (g_ren) SDL_DestroyRenderer(g_ren);
     if (g_win) SDL_DestroyWindow(g_win);
