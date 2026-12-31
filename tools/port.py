@@ -16,6 +16,7 @@ from pycparser import c_ast, c_parser
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LVNSX = False       # --lvnsx: the sources of lvnsx/match (LVNSX.EXE), read through tools/lvnsx_inc and the C preprocessor
+API_SHORT = {"GetAsyncKeyState", "GetKeyState"}
 HOOKS = {0x401DB0, 0x404630, 0x40B480, 0x40E7A0}       # the same four as tools/lvnsx.sh gives the translated exe
 PACK1 = {"AUXCAPS", "WAVEFORMATEX", "WAVEFORMAT", "PCMWAVEFORMAT", "WAVEHDR", "MCI_GENERIC_PARMS", "MCI_OPEN_PARMS",
          "MCI_PLAY_PARMS", "MCI_SEEK_PARMS", "MCI_SET_PARMS", "MCI_STATUS_PARMS"}      # mmsystem.h packs its structures
@@ -468,6 +469,13 @@ class Function:
     def assign(self, n, value):
         """value: the result is used"""
         lv = self.lv(n.lvalue)
+        if n.op != "=" and lv[0] == "mem" and impure(n.lvalue):      # *p++ += k: the place is worked out once
+            at = self.tmp()
+            e, t = self.assign2(n, value, ("mem", at, lv[2]))
+            return "({ uint32_t %s = %s; %s; })" % (at, lv[1], e), t
+        return self.assign2(n, value, lv)
+
+    def assign2(self, n, value, lv):
         r, rt = self.ex(n.rvalue)
         t = lv[2]
         if n.op != "=":
@@ -481,6 +489,8 @@ class Function:
 
     def step(self, n, value):
         lv = self.lv(n.expr)
+        if lv[0] == "mem" and impure(n.expr):
+            self.fail(n, "++ or -- of a place that is worked out with an effect")
         t = lv[2]
         d = size(t[1]) if t[0] == "ptr" else 1
         op = "+" if "++" in n.op else "-"
@@ -535,6 +545,9 @@ class Function:
             f = "g_" + f
         elif f in self.p.api:
             want, rt = [INT] * self.p.api[f], INT
+            if LVNSX and f in API_SHORT:       # Windows gives a SHORT: the sources take HIWORD() of it, sign and all
+                rt = ("int", 2, True)
+                wrap = "(int16_t)%s"
             if len(args) != len(want):
                 self.fail(n, "%s takes %d arguments" % (f, len(want)))
         elif f in self.p.sig:
@@ -568,7 +581,7 @@ class Function:
                 pre += "%s %s = %s; " % (ctype(want[i]) if i < len(want) else "int32_t", x, vals[i])
                 v.insert(0, x)
             return "({ %s%s(%s); })" % (pre, name, ", ".join(v[: len(want)])), rt
-        return "%s(%s)" % (name, ", ".join(vals[: len(want)])), rt
+        return (wrap if LVNSX and f in API_SHORT else "%s") % ("%s(%s)" % (name, ", ".join(vals[: len(want)]))), rt
 
     def ex(self, n):
         if isinstance(n, c_ast.Constant):
