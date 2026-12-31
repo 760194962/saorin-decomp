@@ -144,6 +144,7 @@ static int ost_cue_open(Src *s, int track) {
     return 0;
 }
 
+static uint64_t mp3_total(drmp3 *m, int track);
 static int ost_open(Src *s, int track) {
     if (ost_cue) return ost_cue_open(s, track);
     char path[1300] = "";
@@ -160,7 +161,7 @@ static int ost_open(Src *s, int track) {
         s->total = s->flac->totalPCMFrameCount;
     } else {
         if (!drmp3_init_file(&s->mp3, path, NULL)) return -1;
-        s->total = drmp3_get_pcm_frame_count(&s->mp3);
+        s->total = mp3_total(&s->mp3, -1);
     }
     return 0;
 }
@@ -175,6 +176,17 @@ void audio_other_cd(int on) {
     if (disc_open_dir(&ost_disc, ost_dir) == 0) ost_in = ost_cue = 1;
     while ((de = readdir(dp)) != NULL) if (ost_number(de->d_name)) ost_in = 1;
     closedir(dp);
+}
+
+/* Counting the samples of an mp3 reads all of it, so it is done once for each track of the game's own CD, and not at all when only
+ * the number of tracks is wanted. */
+static int probing;
+static uint64_t mp3_total(drmp3 *m, int track) {
+    static uint64_t known[100];
+    if (probing) return 1;
+    if (track < 0 || track >= 100) return drmp3_get_pcm_frame_count(m);
+    if (!known[track]) known[track] = drmp3_get_pcm_frame_count(m);
+    return known[track];
 }
 
 /* opens a track without touching the audio thread */
@@ -212,7 +224,7 @@ static int src_open(Src *s, int track, int loop) {
             }
             if (!found) return -1;
         }
-        s->total = drmp3_get_pcm_frame_count(&s->mp3);
+        s->total = mp3_total(&s->mp3, track);
     }
     s->track = track; s->loop = loop; s->cut = loop;
     s->loop_end = s->total > LOOP_TRIM_FRAMES * 2 ? s->total - LOOP_TRIM_FRAMES : s->total;
@@ -370,6 +382,18 @@ int audio_track_length_ms(int track) {
     int ms = (int)(s.total * 1000 / RATE);
     src_close(&s);
     return cache[track] = ms;
+}
+
+/* Whether there is such a track to play */
+int audio_has_track(int track) {
+    Src s;
+    int ok;
+    if (track < 1 || track >= 100) return 0;
+    probing = 1;
+    ok = src_open(&s, track, 0) == 0;
+    probing = 0;
+    if (ok) { ok = s.total > 0; src_close(&s); }
+    return ok;
 }
 
 int audio_music_play(int track, int loop) {

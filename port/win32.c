@@ -351,7 +351,7 @@ static uint32_t mci(uint32_t dev, uint32_t msg, uint32_t flags, uint32_t parms) 
     switch (msg) {
     case 0x803:   /* MCI_OPEN */
         if (parms) WR(parms + 4, 4, 1);
-        if (!g_cd_ntracks) { g_cd_ntracks = 1; for (int t = 2; t < 99 && audio_track_length_ms(t) > 0; t++) g_cd_ntracks = t; }
+        if (!g_cd_ntracks) { g_cd_ntracks = 1; for (int t = 2; t < 99 && audio_has_track(t); t++) g_cd_ntracks = t; }
         return 0;
     case 0x804: case 0x808: case 0x809:   /* CLOSE, STOP, PAUSE */
         audio_music_stop(); g_cd_track = -1; return 0;

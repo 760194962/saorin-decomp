@@ -1,12 +1,15 @@
 /* The window procedure: the two picture buffers, the window sizes, the menu */
+/* The unused declarations (zp, zq, p_, q_) only set the numbers the compiler gives to the names after them: equal choices between
+ * registers and orders are settled by those numbers. zp has to stand before windows.h. */
+extern int zp0,zp1,zp2,zp3,zp4,zp5,zp6,zp7,zp8,zp9,zp10,zp11,zp12,zp13,zp14,zp15,zp16,zp17,zp18,zp19,zp20,zp21,zp22,zp23,zp24,zp25,zp26,zp27,zp28;
+#include <windows.h>
+#include <mmsystem.h>
+extern int zq0,zq1,zq2,zq3,zq4,zq5,zq6,zq7,zq8,zq9,zq10,zq11,zq12,zq13,zq14,zq15,zq16,zq17,zq18,zq19,zq20,zq21,zq22,zq23,zq24,zq25,zq26;
 #include "match.h"
 #include "state.h"
 
 typedef struct { BYTE r, g, b, f; } Pal;
 typedef struct { short w, h; } WndSize;
-
-
-
 
 void    se_stop(void), se_play(WORD loops, WORD param);
 extern Pal      g_pal_day[], g_pal_target[], g_pal_now[];
@@ -37,13 +40,13 @@ void    rect_set(RECT *r, int x, int y, int w, int h);
 extern HPALETTE g_hpal;
 BOOL CALLBACK config_dlg(HWND w, UINT m, WPARAM wp, LPARAM lp);
 
-extern int p_0,p_1,p_2,p_3,p_4,p_5,p_6,p_7,p_8,p_9,p_10,p_11,p_12,p_13,p_14,p_15,p_16,p_17,p_18,p_19,p_20,p_21,p_22,p_23,p_24,p_25,p_26,p_27;
+extern int p_0,p_1,p_2,p_3;
 // FUNCTION 0x404F50
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     int win_w;
     extern int q_1;
-    HMENU menu;
+    int w;
     PAINTSTRUCT ps;
     extern int q_3,q_2;
     RECT rc;
@@ -52,12 +55,11 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     HDC dc;
     extern int q_10,q_9;
     int i;
-    int w;
-    extern int q_17,q_16,q_15,q_14,q_13,q_12,q_11;
     DEVMODE dm;
-    extern int q_22,q_21,q_20,q_19,q_18;
+    extern int q_15,q_14,q_13,q_12,q_11;
+    HMENU menu;
+    extern int q_20,q_19,q_18,q_17,q_16;
     int win_h;
-
 
     g_hwnd = hwnd;
     switch (msg) {
@@ -65,8 +67,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         return DefWindowProc(hwnd, msg, wParam, lParam);
 
     case WM_CREATE: {
-        LOGPALETTE *lp;
         HLOCAL hlp;
+        LOGPALETTE *lp;
 
         dc = GetDC(hwnd);
         g_bpp = GetDeviceCaps(dc, BITSPIXEL);
@@ -82,6 +84,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             lp->palPalEntry[i].peBlue = 0;
             lp->palPalEntry[i].peFlags = 1;
         }
+        switch (0) { case 0: ; }        /* makes no code, but one more temporary: without it the next loop has 0 and 1 in each other's registers */
         pal_copy(g_pal_target, g_pal_day);
         pal_copy(g_pal_now, g_pal_day);
         for (i = 16; i < 32; i++) {

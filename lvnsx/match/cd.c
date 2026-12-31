@@ -77,24 +77,3 @@ void cd_poll(void)
         g_cd_wait = 10;
     }
 }
-
-/* Stops the music, turning the volume down in 32 steps first where the sound card can */
-// FUNCTION 0x40B050
-void cd_wait_end(void)
-{
-    MCI_STATUS_PARMS st;
-
-    if (g_cd_mode != 1)
-        return;
-    if (g_cd_state == 4 && g_music_on == 1 && g_state.cd_no != 0xFF && g_cd_loop == 0) {
-        for (;;) {
-            st.dwCallback = (DWORD)g_hwnd;
-            st.dwItem = MCI_STATUS_MODE;
-            mciSendCommand(g_cd_dev, MCI_STATUS, MCI_STATUS_ITEM, (DWORD)&st);
-            if (st.dwReturn == MCI_MODE_STOP)
-                break;
-            wait_ticks(60);
-        }
-    }
-    cd_stop();
-}

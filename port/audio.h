@@ -20,6 +20,7 @@ void audio_music_set_volume(int v);           /* 0..256 */
 void audio_se_set_volume(int v);
 void audio_port_volume(int music, int se);    /* 0..10 each: the port's menu, on top of the game's own */
 int  audio_track_length_ms(int track);         /* -1 if the track is missing */
+int  audio_has_track(int track);               /* only looks, does not read the track */
 void audio_music_stop(void);
 void audio_music_fadeout(int ms);             /* then stops */
 int  audio_music_fade_then_play(int ms, int track, int loop); /* fade out (or wait, if silent), then play */
