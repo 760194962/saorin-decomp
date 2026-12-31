@@ -145,7 +145,9 @@ int main(int argc, char **argv) {
     }
 
     esp = RC_STK_TOP - 64u;
-#ifdef LVNSX
+#if defined(LVNSX_SRC)
+    { extern int32_t s_WinMain(uint32_t, uint32_t, uint32_t, int32_t); s_WinMain(RC_IMG_VA, 0, RC_STR_VA + k_strings_size, 10); }   /* an empty command line */
+#elif defined(LVNSX)
     PUSH(0u);
     x86_dispatch(RC_ENTRY);   /* leaves by ExitProcess */
 #else

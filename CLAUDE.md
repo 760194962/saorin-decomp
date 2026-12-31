@@ -46,7 +46,7 @@
 - 打包网页：`web/index.html`，Actions 用 `tools/packer.py` 把两个 NRO 内嵌进去，两个都放在 `switch/saorin-nx/`。改了文件名、文件大小检查或按键后要同步改它。
 - 屏幕是 256 色的：`g_idx` 存颜色号，换调色板时整屏重新上色，淡入淡出全靠它。
 - 按键状态按「已取出的消息」算，不按实际时刻算，否则快速按放会漏键。
-- 调试用的环境变量：`RC_SHOTS=<目录>` 截图、`RC_SHOT_MS`、`RC_KEYS` 脚本按键（`ms:虚拟键` 直接给游戏；`ms:k:扫描码`、`ms:t:x:y` 是真按键和点击，会经过移植菜单和对话框）、`RC_CTL=<文件>` 运行中追加按键（格式见
+- 调试用的环境变量：`RC_MSGLOG=1`（番外編：每段文字开始时记下剧本位置和状态校验值，用来对照翻译版和源码版）、`RC_SHOTS=<目录>` 截图、`RC_SHOT_MS`、`RC_KEYS` 脚本按键（`ms:虚拟键` 直接给游戏；`ms:k:扫描码`、`ms:t:x:y` 是真按键和点击，会经过移植菜单和对话框）、`RC_CTL=<文件>` 运行中追加按键（格式见
   `port/win32.c` 的 `script_keys`）、`RC_FAST=<倍速>`、`RC_POINTER=x,y`（不用摇杆，在该处画出摇杆指针）、`RC_FIXED_TIME`、`RC_TRACE=1`。无窗口运行加 `SDL_VIDEODRIVER=dummy`。
 
 ## 建议顺序

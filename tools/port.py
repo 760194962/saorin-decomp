@@ -11,10 +11,14 @@ where Visual C++ put them (see frame()).  Inline assembly becomes C on local var
 
 Writes one .c for each source, game.h (prototypes, addresses) and calls.c (strings, functions called by address).
 """
-import collections, glob, os, re, sys
+import collections, csv, glob, os, re, subprocess, sys
 from pycparser import c_ast, c_parser
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LVNSX = False       # --lvnsx: the sources of lvnsx/match (LVNSX.EXE), read through tools/lvnsx_inc and the C preprocessor
+HOOKS = {0x401DB0, 0x404630, 0x40B480, 0x40E7A0}       # the same four as tools/lvnsx.sh gives the translated exe
+PACK1 = {"AUXCAPS", "WAVEFORMATEX", "WAVEFORMAT", "PCMWAVEFORMAT", "WAVEHDR", "MCI_GENERIC_PARMS", "MCI_OPEN_PARMS",
+         "MCI_PLAY_PARMS", "MCI_SEEK_PARMS", "MCI_SET_PARMS", "MCI_STATUS_PARMS"}      # mmsystem.h packs its structures
 
 MACROS = dict(MCI_OPEN=0x803, MCI_CLOSE=0x804, MCI_PLAY=0x806, MCI_STOP=0x808, MCI_SET=0x80D, MCI_NOTIFY=1,
               MCI_SET_DOOR_OPEN=0x100, MCI_SET_DOOR_CLOSED=0x200, GMEM_MOVEABLE=2, GMEM_ZEROINIT=0x40,
@@ -78,6 +82,10 @@ def typ(n):
         return ("arr", typ(n.type), int(n.dim.value, 0) if n.dim else 0)
     if isinstance(n, c_ast.FuncDecl):
         return ("void",)
+    if isinstance(n, (c_ast.Struct, c_ast.Union)):
+        return struct(n)
+    if isinstance(n, c_ast.Enum):
+        return INT
     if isinstance(n, c_ast.IdentifierType):
         w = n.names
         if w[0] in TYPEDEFS:
@@ -87,6 +95,44 @@ def typ(n):
         s = 1 if "char" in w else 2 if "short" in w else 4
         return ("int", s, "unsigned" not in w)
     raise Err("type %s" % n)
+
+
+def align(t):
+    if t[0] == "arr":
+        return align(t[1])
+    if t[0] == "struct":
+        return STRUCTS[t[1]][2]
+    return size(t)
+
+
+def struct(n, outer=None):
+    """a struct or union of lvnsx/match -> ("struct", key); the layout is Visual C++'s (/Zp8, #pragma pack(1) in mmsystem.h)"""
+    key = n.name or "@%d" % len(STRUCTS)        # not id(n): the nodes of an earlier file are gone, ids come back
+    if n.decls is None:
+        return ("struct", key)
+    STRUCTS[key] = (0, {}, 1)       # a pointer to itself
+    o, fields, big, end = 0, {}, 1, 0
+    for d in n.decls:
+        t = typ(d)
+        al = align(t)
+        big = max(big, al)
+        if not isinstance(n, c_ast.Union):
+            o = (o + al - 1) & -al
+        fields[d.name] = (o, t)
+        end = max(end, o + size(t))
+        if not isinstance(n, c_ast.Union):
+            o += size(t)
+    STRUCTS[key] = ((end + big - 1) & -big, fields, big)
+    return ("struct", key)
+
+
+def pack1(name):
+    n, fields, _ = STRUCTS[name]
+    o, new = 0, {}
+    for f, (_, t) in fields.items():
+        new[f] = (o, t)
+        o += size(t)
+    STRUCTS[name] = (o, new, 1)
 
 
 # ---- reading a source
@@ -148,6 +194,8 @@ def port_only(path, text):
             raise Err("%s: %r is not there once" % (path, old))
         text = text.replace(old, new)
     name = os.path.basename(path)
+    if LVNSX:
+        return text
     if name == "leaf_logo.c":     # only the port: the finished logo waits for the end of its tune, where the exe waits 1 s and stops it
         put("leaf_logo_wait((int)&g, 1000);", "b = LogoWait();\n        leaf_logo_wait((int)&g, b);")
     elif name == "gallery.c":     # the music room asks for another CD: while it is open the tracks come from there
@@ -160,6 +208,8 @@ def load(path, strings, asm):
     """the parsed file; strings become STR(n), assembly blocks ASM(n)"""
     t = open(path, encoding="utf-8").read()
     t = port_only(path, t)
+    if LVNSX:
+        return load_lvnsx(path, t, strings, asm)
     addr = {m[2]: int(m[1], 16) for m in re.finditer(r"// FUNCTION 0x(\w+)\n[^\n(]*?(\w+)\(", t)}
     t = re.sub(r'("(?:\\.|[^"\\])*")|//[^\n]*', lambda m: m[1] or "", t)
 
@@ -179,11 +229,44 @@ def load(path, strings, asm):
     return c_parser.CParser().parse(PRELUDE + t, path), addr
 
 
+def load_lvnsx(path, t, strings, asm):
+    """the same for a source of lvnsx/match: it goes through the C preprocessor with tools/lvnsx_inc for <windows.h>"""
+    addr = {m[2]: int(m[1], 16) for m in re.finditer(r"// FUNCTION 0x(\w+)\n[^\n(]*?(\w+)\(", t)}
+    t = re.sub(r"/\*.*?\*/", " ", t, flags=re.S)
+    t = re.sub(r'("(?:\\.|[^"\\])*")|(\'(?:\\.|[^\'\\])*\')|//[^\n]*', lambda m: m[1] or m[2] or "", t)
+
+    def lit(m):
+        return "STR(%d)" % strings.add(decode(m[0]))
+
+    def block(m):
+        asm.append([l.strip() for l in m[1].split("\n") if l.strip()])
+        return "ASM(%d);" % (len(asm) - 1)
+
+    t = re.sub(r"__asm\s*\{(.*?)\n\s*\}", block, t, flags=re.S)
+    t = "\n".join(l if l.lstrip().startswith("#include") else re.sub(r'"(?:\\.|[^"\\])*"(?:\s*"(?:\\.|[^"\\])*")*', lit, l)
+                  for l in t.split("\n"))
+    t = re.sub(r"\bmciSendCommand\b", "mciSendCommandA", t)
+    t = re.sub(r"\bextern\s+(\w+(?:\s*,\s*\w+)*)\s*;", r"extern int \1;", t)        # implicit int
+    cc = os.environ.get("CC", "gcc").split()
+    r = subprocess.run(cc + ["-E", "-P", "-undef", "-nostdinc", "-xc", "-I", os.path.join(ROOT, "tools", "lvnsx_inc"),
+                             "-I", os.path.dirname(path), "-"], input=t.encode("utf-8"), capture_output=True)
+    if r.returncode:
+        raise Err("%s: %s" % (path, r.stderr.decode("utf-8", "replace")))
+    t = r.stdout.decode("utf-8").replace("\r", "")
+    try:
+        return c_parser.CParser().parse(t, path), addr
+    except Exception as e:
+        m = re.search(r":(\d+):\d+: ", str(e))
+        raise Err("%s\n    %s" % (e, t.split("\n")[int(m[1]) - 1] if m else ""))
+
+
 # ---- where Visual C++ 4.1 put the locals
 def frame(names):
     """[(name, size)] in the order of declaration -> name: offset from the top of the frame (ebp), and the size.
     The compiler keeps them in 16 buckets by the name's hash (one letter: its code & 15), the last declared first."""
     order = sorted(range(len(names)), key=lambda i: ((ord(names[i][0]) if len(names[i][0]) == 1 else 0) & 15, -i))
+    if LVNSX:       # optimised code: the place does not matter, only that each has its own
+        order = range(len(names))
     at, top = {}, 0
     for i in order:
         top += (names[i][1] + 3) & ~3
@@ -196,7 +279,7 @@ class Finder(c_ast.NodeVisitor):
         self.decls, self.addr, self.calls, self.asm = [], set(), [], []
 
     def visit_Decl(self, n):
-        if not isinstance(n.type, c_ast.FuncDecl):
+        if not isinstance(n.type, c_ast.FuncDecl) and "extern" not in (n.storage or []):
             self.decls.append(n)
         self.generic_visit(n)
 
@@ -227,8 +310,15 @@ def impure(n):
 class Program:
     def __init__(self):
         self.strings, self.asm, self.addr, self.sig, self.by_value, self.files = Strings(), [], {}, {}, set(), []
-        self.names = {}
-        for l in open(os.path.join(ROOT, "symbols", "names.txt"), encoding="utf-8"):
+        self.names, self.noaddr = {}, set()
+        if LVNSX:
+            for f in ("functions.csv", "globals.csv"):
+                for r in csv.DictReader(open(os.path.join(ROOT, "lvnsx", "symbols", f), encoding="utf-8")):
+                    self.names[r["name"]] = int(r["address"], 16)
+            for f in glob.glob(os.path.join(ROOT, "lvnsx", "match", "*.c")):
+                for a, n in re.findall(r"// SYMBOL (0x[0-9A-F]+) (\w+)", open(f, encoding="utf-8").read()):
+                    self.names.setdefault(n, int(a, 16))
+        for l in open(os.path.join(ROOT, "symbols", "names.txt"), encoding="utf-8") if not LVNSX else ():
             m = re.match(r"([0-9A-F]{6}) (\w+)$", l)
             if m:
                 self.names[m[2]] = int(m[1], 16)
@@ -236,9 +326,48 @@ class Program:
         self.report = collections.defaultdict(set)
 
 
+def scopes(body):
+    """a name declared again in an inner block gets a name of its own"""
+    seen, count = set(), [0]
+
+    def rename(n, old, new):
+        if isinstance(n, c_ast.ID) and n.name == old:
+            n.name = new
+        if isinstance(n, c_ast.Decl) and n.name == old:
+            n.name = new
+            t = n.type
+            while not isinstance(t, c_ast.TypeDecl):
+                t = t.type
+            t.declname = new
+        if isinstance(n, c_ast.StructRef):
+            rename(n.name, old, new)
+            return
+        for _, c in n.children():
+            rename(c, old, new)
+
+    def walk(n):
+        for d in [c for c in (n.block_items or []) if isinstance(c, c_ast.Decl) and not isinstance(c.type, c_ast.FuncDecl)
+                  and "extern" not in (c.storage or [])]:
+            if d.name in seen:
+                count[0] += 1
+                rename(n, d.name, "%s_%d" % (d.name, count[0]))
+            seen.add(d.name)
+        inner(n)
+
+    def inner(n):
+        for _, c in n.children():
+            if isinstance(c, c_ast.Compound):
+                walk(c)
+            else:
+                inner(c)
+    walk(body)
+
+
 class Function:
     def __init__(self, prog, globs, node):
         self.p, self.globs, self.node, self.name = prog, globs, node, node.decl.name
+        if LVNSX:
+            scopes(node.body)
         self.params = prog.sig[self.name][1]
         f = Finder()
         f.visit(node.body)
@@ -305,6 +434,12 @@ class Function:
                 _, a, t = self.lv(n.name)
             o, f = STRUCTS[t[1]][1][n.field.name]
             return "mem", "(%s + %d)" % (a, o), f
+        if LVNSX and isinstance(n, c_ast.Cast):       # ((WORD *)p)++, as Visual C++ allows
+            k, a, t = self.lv(n.expr)
+            to = typ(n.to_type)
+            if size(to) != size(t):
+                self.fail(n, "cast of an lvalue to another size")
+            return k, a, to
         self.fail(n, "not an lvalue: %s" % type(n).__name__)
 
     def plus(self, a, i, s, op="+"):
@@ -324,6 +459,8 @@ class Function:
         k, a, t = lv
         if k == "var":
             return "%s = %s" % (a, e)
+        if LVNSX and t[0] == "struct":
+            return "g_memcpy(%s, %s, %d)" % (a, e, size(t))
         if t[0] not in ("int", "ptr"):
             raise Err("%s: assignment to %s" % (self.name, t))
         return "WR(%s, %d, %s)" % (a, size(t), e)
@@ -387,7 +524,16 @@ class Function:
         args = n.args.exprs if n.args else []
         if f == "STR":
             return "STR(%s)" % args[0].value, ("ptr", CHAR)
-        if f in self.p.api:
+        if LVNSX and f not in self.p.sig and f in self.p.names:       # the same function under another name
+            f = next((g for g in self.p.sig if self.p.addr.get(g) == self.p.names[f]), f)
+        if LVNSX and f == "exit":
+            f = "ExitProcess"
+        if LVNSX and f not in self.p.api and f + "A" in self.p.api:
+            f = f + "A"
+        if LVNSX and f in ("memset", "memcpy", "abs", "strlen", "strcpy"):
+            want, rt = [UNS] * {"memset": 3, "memcpy": 3}.get(f, 1 if f != "strcpy" else 2), INT if f == "abs" else UNS
+            f = "g_" + f
+        elif f in self.p.api:
             want, rt = [INT] * self.p.api[f], INT
             if len(args) != len(want):
                 self.fail(n, "%s takes %d arguments" % (f, len(want)))
@@ -553,7 +699,7 @@ class Function:
         elif isinstance(n, c_ast.EmptyStatement):
             self.put(d, ";")
         elif isinstance(n, c_ast.FuncCall) and n.name.name == "ASM":
-            Asm(self, d).block(self.p.asm[int(n.args.exprs[0].value)])
+            (Asm2 if LVNSX else Asm)(self, d).block(self.p.asm[int(n.args.exprs[0].value)])
         else:
             self.put(d, self.effect(n) + ";")
 
@@ -561,13 +707,18 @@ class Function:
         self.ret = self.p.sig[self.name][0]
         self.body(self.node.body, 1)
         o = ["/* 0x%06X */" % self.p.addr[self.name], proto(self.p, self.name) + "\n{"]
+        if LVNSX and self.p.addr[self.name] in HOOKS:      # port/lvnsx_save.c comes in here; 1: the function returns at once
+            o.append("    if (rc_hook(0x%xu)) return%s;" % (self.p.addr[self.name], "" if self.ret[0] == "void" else " (%s)eax" % ctype(self.ret)))
         if self.framed:
             o.append("    uint32_t bp = (esp -= %d) + %d;" % (self.size + self.below, self.size))
             if not self.varargs:
                 o += ["    WR(bp + %d, 4, %s);" % (4 * i, n) for i, (n, _) in enumerate(self.params)]
         else:
             o += ["    %s %s = 0;" % (ctype(t), n) for n, t in self.locals]
-        if self.asm:
+        if self.asm and LVNSX:
+            o.append("    uint32_t eax = 0, ebx = 0, ecx = 0, edx = 0, esi = 0, edi = 0, ebp = 0, zf = 0, sf = 0, cf = 0, of = 0;")
+            o.append("    uint32_t st[64]; int sp = 0;")
+        elif self.asm:
             used = [r for r in ("eax", "ebx", "ecx", "edx", "esi", "edi") if any(r in w for l in self.asm for w in Asm.regs(l))]
             o.append("    uint32_t %s;" % ", ".join(r + " = 0" for r in used))
             o.append("    int32_t fa = 0, fb = 0;%s" % ("   uint32_t cf = 0;" if any(l.startswith("rcr") for b in self.asm for l in b) else ""))
@@ -719,6 +870,201 @@ class Asm:
                 raise Err("%s: instruction %s" % (self.f.name, l))
 
 
+class Asm2:
+    """One __asm block of lvnsx/match: the registers are local variables, the flags zf sf cf of are worked out by
+    each instruction that sets them (A_ADD and the others of game.h)."""
+    R32 = ("eax", "ebx", "ecx", "edx", "esi", "edi", "ebp")
+    R16 = {"ax": "eax", "bx": "ebx", "cx": "ecx", "dx": "edx", "si": "esi", "di": "edi", "bp": "ebp"}
+    JCC = {"je": "zf", "jz": "zf", "jne": "!zf", "jnz": "!zf", "jl": "sf != of", "jge": "sf == of", "jg": "!zf && sf == of",
+           "jle": "zf || sf != of", "jae": "!cf", "jnc": "!cf", "jb": "cf", "jc": "cf", "ja": "!cf && !zf", "jbe": "cf || zf",
+           "js": "sf", "jns": "!sf"}
+
+    def __init__(self, f, d):
+        self.f, self.d = f, d
+
+    @staticmethod
+    def num(s):
+        s = s.strip()
+        if re.fullmatch(r"-?[0-9][0-9a-fA-F]*h", s):
+            return int(s[:-1], 16)
+        if re.fullmatch(r"-?(0x[0-9a-fA-F]+|\d+)", s):
+            return int(s, 0)
+        return None
+
+    def address(self, s):
+        out = []
+        for w in re.findall(r"[-+]?[^-+]+", s.replace(" ", "")):
+            sign, w = ("-" if w[0] == "-" else "+"), w.lstrip("+-")
+            parts = []
+            for x in w.split("*"):
+                v = self.num(x)
+                if v is None and x not in self.R32:
+                    raise Err("%s: address %s" % (self.f.name, s))
+                parts.append(str(v) if v is not None else x)
+            out.append(" %s %s" % (sign, " * ".join(parts)))
+        return "".join(out).strip().lstrip("+ ").strip()
+
+    def op(self, s, n=0):
+        """(size, value, store): the value is a uint32_t that holds no more than the size"""
+        s = s.strip()
+        m = re.match(r"(byte|word|dword) ptr (.*)", s)
+        if m:
+            n, s = {"byte": 1, "word": 2, "dword": 4}[m[1]], m[2].strip()
+        if s in self.R32:
+            return 4, s, lambda v: "%s = %s" % (s, v)
+        if s in self.R16:
+            r = self.R16[s]
+            return 2, "(%s & 0xffffu)" % r, lambda v: "%s = (%s & ~0xffffu) | ((%s) & 0xffffu)" % (r, r, v)
+        if re.fullmatch("[abcd][lh]", s):
+            r = "e%sx" % s[0]
+            if s[1] == "l":
+                return 1, "(%s & 0xffu)" % r, lambda v: "%s = (%s & ~0xffu) | ((%s) & 0xffu)" % (r, r, v)
+            return 1, "((%s >> 8) & 0xffu)" % r, lambda v: "%s = (%s & ~0xff00u) | ((%s) & 0xffu) << 8" % (r, r, v)
+        v = self.num(s)
+        if v is not None:
+            return 0, "%du" % (v & 0xFFFFFFFF), None
+        m = re.match(r"(\w*)\s*\[(.*)\]$", s)
+        if m:
+            a = self.address(m[2])
+            if m[1]:
+                k, base, t = self.f.lv(c_ast.ID(m[1]))
+                if k != "mem":
+                    raise Err("%s: %s is not in memory" % (self.f.name, m[1]))
+                a = "%s + %s" % (base, a)
+                n = n or size(t[1] if t[0] == "arr" else t)
+            if not n:
+                raise Err("%s: size of %s" % (self.f.name, s))
+            return n, "RD(%s, %d)" % (a, n), lambda v: "WR(%s, %d, %s)" % (a, n, v)
+        if not re.fullmatch(r"\w+", s):
+            raise Err("%s: operand %s" % (self.f.name, s))
+        k, a, t = self.f.lv(c_ast.ID(s))
+        if t[0] == "arr":
+            raise Err("%s: array %s as an operand" % (self.f.name, s))
+        n = size(t)
+        if k == "mem":
+            return n, "RD(%s, %d)" % (a, n), lambda v: "WR(%s, %d, %s)" % (a, n, v)
+        return n, "(uint32_t)(uint%d_t)%s" % (8 * n, a), lambda v: "%s = (%s)(%s)" % (a, ctype(t), v)
+
+    def two(self, a):
+        n2, y, _ = self.op(a[1], 4) if "[" in a[0] and " ptr " not in a[0] and "[" not in a[1] else (0, None, None)
+        n, x, w = self.op(a[0], n2)
+        n2, y, _ = self.op(a[1], n)
+        if n2 and n2 != n:
+            raise Err("%s: sizes of %s" % (self.f.name, a))
+        return n, x, y, w
+
+    def string(self, m):
+        n = {"b": 1, "w": 2, "d": 4}[m[-1]]
+        acc = {1: "al", 2: "ax", 4: "eax"}[n]
+        if m[:4] == "stos":
+            return "WR(edi, %d, %s); edi += %d;" % (n, self.op(acc)[1], n)
+        if m[:4] == "lods":
+            return "%s; esi += %d;" % (self.op(acc)[2]("RD(esi, %d)" % n), n)
+        if m[:4] == "movs":
+            return "WR(edi, %d, RD(esi, %d)); esi += %d; edi += %d;" % (n, n, n, n)
+        raise Err("%s: instruction %s" % (self.f.name, m))
+
+    def block(self, lines):
+        put = lambda s: self.f.put(self.d, s)
+        for l in lines:
+            l = re.sub(r"\s+", " ", l.split(";")[0].strip())
+            if not l:
+                continue
+            if l.endswith(":"):
+                put(l + " ;")
+                continue
+            m, _, rest = l.partition(" ")
+            a = [x.strip() for x in rest.split(",")] if rest else []
+            if m == "rep":
+                put("while (ecx) { %s ecx--; }" % self.string(a[0]))
+            elif re.fullmatch("(stos|lods|movs)[bwd]", m):
+                put(self.string(m))
+            elif m == "mov":
+                n, x, y, w = self.two(a)
+                put(w(y) + ";")
+            elif m == "movzx":
+                put("%s = %s;" % (a[0], self.op(a[1])[1]))
+            elif m == "lea":
+                b = re.search(r"\[(.*)\]", a[1])
+                put("%s = %s;" % (a[0], self.address(b[1]) if b else self.f.lv(c_ast.ID(a[1]))[1]))
+            elif m == "xchg":
+                n, x, y, w = self.two(a)
+                put("{ uint32_t a_ = %s, b_ = %s; %s; %s; }" % (x, y, w("b_"), self.op(a[1], n)[2]("a_")))
+            elif m in ("add", "sub", "and", "or", "xor", "shl", "shr", "sar"):
+                if m in ("shl", "shr", "sar"):
+                    n, x, w = self.op(a[0])
+                    y = self.op(a[1])[1]
+                else:
+                    n, x, y, w = self.two(a)
+                put("{ uint32_t r_; A_%s(%d, %s, %s); %s; }" % (m.upper(), n, x, y, w("r_")))
+            elif m in ("cmp", "test"):
+                n, x, y, w = self.two(a)
+                put("{ uint32_t r_; A_%s(%d, %s, %s); }" % ("SUB" if m == "cmp" else "AND", n, x, y))
+            elif m in ("inc", "dec", "neg"):
+                n, x, w = self.op(a[0])
+                put("{ uint32_t r_; A_%s(%d, %s); %s; }" % (m.upper(), n, x, w("r_")))
+            elif m == "not":
+                n, x, w = self.op(a[0])
+                put(w("~%s" % x) + ";")
+            elif m in ("mul", "div"):
+                n, x, _ = self.op(a[0])
+                put("A_%s%d(%s);" % (m.upper(), n, x))
+            elif m == "jmp":
+                put("goto %s;" % a[0].split()[-1])
+            elif m in self.JCC:
+                put("if (%s) goto %s;" % (self.JCC[m], a[0].split()[-1]))
+            elif m == "loop":
+                put("if (--ecx) goto %s;" % a[0].split()[-1])
+            elif m == "push":
+                put("st[sp++] = %s;" % self.op(a[0], 4)[1])
+            elif m == "pop":
+                put(self.op(a[0], 4)[2]("st[--sp]") + ";")
+            elif m == "pushad":
+                put("st[sp++] = eax; st[sp++] = ecx; st[sp++] = edx; st[sp++] = ebx; st[sp++] = ebp; st[sp++] = esi; st[sp++] = edi;")
+            elif m == "popad":
+                put("edi = st[--sp]; esi = st[--sp]; ebp = st[--sp]; ebx = st[--sp]; edx = st[--sp]; ecx = st[--sp]; eax = st[--sp];")
+            elif m == "pushfd":
+                put("st[sp++] = zf | sf << 1 | cf << 2 | of << 3;")
+            elif m == "popfd":
+                put("{ uint32_t r_ = st[--sp]; zf = r_ & 1; sf = r_ >> 1 & 1; cf = r_ >> 2 & 1; of = r_ >> 3 & 1; }")
+            elif m != "cld":
+                raise Err("%s: instruction %s" % (self.f.name, l))
+
+
+SRC_H = """
+int rc_hook(uint32_t fn);       /* port/lvnsx_save.c */
+static inline uint32_t g_memset(uint32_t d, uint32_t v, uint32_t n) { for (uint32_t i = 0; i < n; i++) WR(d + i, 1, v); return d; }
+static inline uint32_t g_memcpy(uint32_t d, uint32_t s, uint32_t n) { for (uint32_t i = 0; i < n; i++) WR(d + i, 1, RD(s + i, 1)); return d; }
+static inline int32_t g_abs(uint32_t v) { return (int32_t)v < 0 ? -(int32_t)v : (int32_t)v; }
+static inline uint32_t g_strlen(uint32_t s) { uint32_t n = 0; while (RD(s + n, 1)) n++; return n; }
+static inline uint32_t g_strcpy(uint32_t d, uint32_t s) { uint32_t i = 0; do WR(d + i, 1, RD(s + i, 1)); while (RD(s + i++, 1)); return d; }
+"""
+
+ASM_H = """
+/* the instructions of the __asm blocks: n bytes; the result goes to r_, the flags to zf sf cf of */
+#define A_M(n) ((n) == 4 ? 0xffffffffu : (1u << 8 * (n)) - 1)
+#define A_S(n) (1u << (8 * (n) - 1))
+#define A_ZS(n) (zf = r_ == 0, sf = (r_ & A_S(n)) != 0)
+#define A_ADD(n, a, b) do { uint32_t a_ = (a), b_ = (b) & A_M(n); r_ = (a_ + b_) & A_M(n); cf = r_ < a_; of = ((a_ ^ r_) & (b_ ^ r_) & A_S(n)) != 0; A_ZS(n); } while (0)
+#define A_SUB(n, a, b) do { uint32_t a_ = (a), b_ = (b) & A_M(n); r_ = (a_ - b_) & A_M(n); cf = a_ < b_; of = ((a_ ^ b_) & (a_ ^ r_) & A_S(n)) != 0; A_ZS(n); } while (0)
+#define A_AND(n, a, b) do { r_ = (a) & (b) & A_M(n); cf = of = 0; A_ZS(n); } while (0)
+#define A_OR(n, a, b)  do { r_ = ((a) | (b)) & A_M(n); cf = of = 0; A_ZS(n); } while (0)
+#define A_XOR(n, a, b) do { r_ = ((a) ^ (b)) & A_M(n); cf = of = 0; A_ZS(n); } while (0)
+#define A_INC(n, a) do { r_ = ((a) + 1) & A_M(n); of = r_ == A_S(n); A_ZS(n); } while (0)
+#define A_DEC(n, a) do { uint32_t a_ = (a); r_ = (a_ - 1) & A_M(n); of = a_ == A_S(n); A_ZS(n); } while (0)
+#define A_NEG(n, a) do { uint32_t a_ = (a); r_ = (0 - a_) & A_M(n); cf = a_ != 0; of = r_ == A_S(n); A_ZS(n); } while (0)
+#define A_SHL(n, a, c) do { uint32_t a_ = (a), c_ = (c) & 31; r_ = a_; if (c_) { cf = a_ >> (8 * (n) - c_) & 1; r_ = (a_ << c_) & A_M(n); A_ZS(n); } } while (0)
+#define A_SHR(n, a, c) do { uint32_t a_ = (a), c_ = (c) & 31; r_ = a_; if (c_) { cf = a_ >> (c_ - 1) & 1; r_ = a_ >> c_; A_ZS(n); } } while (0)
+#define A_SAR(n, a, c) do { uint32_t a_ = (a), c_ = (c) & 31; r_ = a_; if (c_) { int32_t s_ = (n) == 4 ? (int32_t)a_ : (n) == 2 ? (int16_t)a_ : (int8_t)a_; cf = s_ >> (c_ - 1) & 1; r_ = (uint32_t)(s_ >> c_) & A_M(n); A_ZS(n); } } while (0)
+#define A_MUL4(v) do { uint64_t t_ = (uint64_t)eax * (v); eax = (uint32_t)t_; edx = (uint32_t)(t_ >> 32); } while (0)
+#define A_MUL2(v) do { uint32_t t_ = (eax & 0xffffu) * (v); eax = (eax & ~0xffffu) | (t_ & 0xffffu); edx = (edx & ~0xffffu) | t_ >> 16; } while (0)
+#define A_MUL1(v) do { uint32_t t_ = (eax & 0xffu) * (v); eax = (eax & ~0xffffu) | (t_ & 0xffffu); } while (0)
+#define A_DIV4(v) do { uint64_t t_ = (uint64_t)edx << 32 | eax; uint32_t v_ = (v); eax = (uint32_t)(t_ / v_); edx = (uint32_t)(t_ % v_); } while (0)
+#define A_DIV2(v) do { uint32_t t_ = (edx & 0xffffu) << 16 | (eax & 0xffffu), v_ = (v); eax = (eax & ~0xffffu) | ((t_ / v_) & 0xffffu); edx = (edx & ~0xffffu) | (t_ % v_); } while (0)
+#define A_DIV1(v) do { uint32_t t_ = eax & 0xffffu, v_ = (v); eax = (eax & ~0xffffu) | ((t_ / v_) & 0xffu) | (t_ % v_) << 8; } while (0)
+"""
+
+
 def tidy(lines):
     """drop the flags and carries nothing reads before the next ones"""
     out = []
@@ -776,12 +1122,19 @@ def returns(n):
 
 def main(out):
     p = Program()
-    for path in sorted(glob.glob(os.path.join(ROOT, "match", "*.c"))) + sorted(glob.glob(os.path.join(ROOT, "src", "near", "*.c"))):
+    for path in sorted(glob.glob(os.path.join(ROOT, "lvnsx" if LVNSX else "", "match", "*.c"))) + sorted(glob.glob(os.path.join(ROOT, "src", "near", "*.c"))):
+        if LVNSX:
+            TYPEDEFS.clear()        # each file has its own (two call different things Header)
         ast, addr = load(path, p.strings, p.asm)
         p.addr.update(addr)
         globs = {}
         for n in ast.ext:
             if isinstance(n, c_ast.Typedef):
+                if LVNSX:
+                    TYPEDEFS[n.name] = typ(n)
+                    if n.name in PACK1:
+                        pack1(TYPEDEFS[n.name][1])
+                    continue
                 TYPEDEFS[n.name] = ("struct", n.name) if isinstance(n.type.type, c_ast.Struct) else typ(n)
                 if TYPEDEFS[n.name][0] == "struct":
                     o, fields = 0, {}
@@ -795,28 +1148,46 @@ def main(out):
             elif isinstance(n, c_ast.Decl) and not isinstance(n.type, c_ast.FuncDecl):
                 if n.name in p.names:
                     globs[n.name] = typ(n)
-                elif not n.name.startswith("pad"):
-                    raise Err("no address for " + n.name)
+                elif not re.match(r"pad|[pq]_\d|ctx_|zp_", n.name) and not (LVNSX and "extern" not in (n.storage or [])):
+                    m = LVNSX and re.fullmatch(r"g_([0-9a-fA-F]{6})", n.name)
+                    if not m and not LVNSX:
+                        raise Err("no address for " + n.name)
+                    if m:
+                        p.names[n.name] = int(m[1], 16)
+                    else:
+                        p.noaddr.add(n.name)        # declared and, one hopes, not used
+                    globs[n.name] = typ(n)
             elif isinstance(n, c_ast.FuncDef):
                 a = n.decl.type.args
-                ps = [(d.name, typ(d)) for d in (a.params if a else []) if d.name]
+                if a and any(isinstance(d, c_ast.EllipsisParam) for d in a.params):
+                    VARARGS.add(n.decl.name)
+                ps = [(d.name, typ(d)) for d in (a.params if a else []) if not isinstance(d, c_ast.EllipsisParam) and d.name]
                 p.sig[n.decl.name] = (typ(n.decl.type.type), ps, returns(n))
-        p.files.append((os.path.basename(path), globs, [n for n in ast.ext if isinstance(n, c_ast.FuncDef)]))
+        p.files.append((os.path.basename(path), globs, [n for n in ast.ext if isinstance(n, c_ast.FuncDef)], dict(TYPEDEFS)))
     os.makedirs(out, exist_ok=True)
     errors = 0
-    for name, globs, funcs in p.files:
+    for name, globs, funcs, types in p.files:
+        if LVNSX:
+            TYPEDEFS.clear()
+            TYPEDEFS.update(types)
         o = ["/* Written by tools/port.py from %s: change that, not this. */" % name, '#include "game.h"', ""]
         for n in funcs:
             try:
                 f = Function(p, globs, n)
                 t = f.text()
-                o.append("\n".join(tidy(t.split("\n"))) if f.asm else t)
+                o.append("\n".join(tidy(t.split("\n"))) if f.asm and not LVNSX else t)
             except Err as e:
                 print("error:", e)
                 errors += 1
+            except Exception as e:
+                if not LVNSX:
+                    raise
+                import traceback
+                print("error: %s: %s %s" % (n.decl.name, type(e).__name__, e), traceback.format_exc().strip().split("\n")[-3].strip())
+                errors += 1
         open(os.path.join(out, re.sub(r"^[0-9A-F]{6}_", "near_", name)), "w").write("\n".join(o))
     h = ["/* Written by tools/port.py. */", "#ifndef GAME_H", "#define GAME_H", '#include "guest.h"', '#include "winapi.h"', ""]
-    h += ["%s;" % proto(p, f) for f in p.sig] + [""]
+    h += ["%s;" % proto(p, f) for f in p.sig] + [""] + ([ASM_H, SRC_H] if LVNSX else [])
     h += ["#define %s 0x%06Xu" % (n, a) for n, a in sorted(p.names.items(), key=lambda x: x[1]) if n not in p.sig] + [""]
     h += ["#define FN_%s 0x%06Xu" % (f, p.addr[f]) for f in sorted(p.by_value)] + ["", "#endif"]
     open(os.path.join(out, "game.h"), "w").write("\n".join(h) + "\n")
@@ -826,7 +1197,14 @@ def main(out):
     c += ["    " + ",".join(str(x) for x in d[i : i + 32]) + "," for i in range(0, len(d), 32)] + ["};", ""]
     c += ["/* a function called by its address: arguments on the emulated stack, above the return address; stdcall */",
           "int guest_call(uint32_t fn)\n{\n    switch (fn) {"]
-    for f in sorted(p.by_value):
+    if LVNSX:       # any of them, for Windows (rc_callback) and port/lvnsx_save.c; the caller takes the arguments off
+        c[-1] = c[-1].replace("guest_call", "src_call")
+        for f in sorted(p.sig, key=lambda f: p.addr[f]):
+            ret, ps = p.sig[f][0], p.sig[f][1]
+            call = "s_%s(%s)" % (f, "esp + 4" if f in VARARGS else ", ".join("(%s)RD(esp + %d, 4)" % (ctype(t), 4 + 4 * i) for i, (_, t) in enumerate(ps)))
+            c += ["    case 0x%06Xu:" % p.addr[f], "        %s;" % (call if ret[0] == "void" else "eax = (uint32_t)" + call),
+                  "        esp += 4;", "        return 1;"]
+    for f in sorted(p.by_value) if not LVNSX else ():
         ps = p.sig[f][1]
         c += ["    case FN_%s:" % f, "        eax = (uint32_t)s_%s(%s);" % (f, ", ".join("(%s)RD(esp + %d, 4)" % (ctype(t), 4 + 4 * i) for i, (_, t) in enumerate(ps))),
               "        esp += %d;" % (4 + 4 * len(ps)), "        return 1;"]
@@ -839,6 +1217,9 @@ def main(out):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--lvnsx"]:
+        LVNSX = True
+        del sys.argv[1]
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     sys.exit(1 if main(sys.argv[1]) else 0)

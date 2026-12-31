@@ -50,7 +50,8 @@ int rc_load_image(const uint8_t *pe, size_t len, char *err, size_t errlen) {
     }
 #ifdef LVNSX
     for (uint32_t s = RC_IAT_LO; s < RC_IAT_HI; s += 4) if (RD(s, 4)) WR(s, 4, RC_API_TAG | s);
-#else
+#endif
+#if !defined(LVNSX) || defined(LVNSX_SRC)
     memcpy(rc_img + (RC_STR_VA - RC_IMG_VA), k_strings, k_strings_size);
 #endif
     return 0;
@@ -78,6 +79,10 @@ void x86_import(uint32_t slot) {
     x86_api(at[(slot - RC_IAT_LO) / 4] - 1);
 }
 
+#ifdef LVNSX_SRC   /* built from lvnsx/match by tools/port.py --lvnsx, not from lvnsx/exe.c */
+int src_call(uint32_t fn);
+#define x86_dispatch_any src_call
+#endif
 int guest_call(uint32_t fn) {
     if ((fn & 0xff000000u) == RC_API_TAG) { x86_import(fn & 0x00ffffffu); return 1; }
     return x86_dispatch_any(fn);

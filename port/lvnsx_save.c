@@ -7,6 +7,8 @@
 #ifdef LVNSX
 #include "recomp_rt.h"
 #include "overlay.h"
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum {
@@ -81,7 +83,17 @@ static int restore(void) {
 int rc_hook(uint32_t fn) {
     uint32_t r[4] = { ebx, esi, edi, ebp };
     int done = 0;
-    if (fn == 0x40e7a0) { s_noted = 1; return 0; }
+    if (fn == 0x40e7a0) {
+        static int log = -1;
+        if (log < 0) log = getenv("RC_MSGLOG") != NULL;
+        if (log) {   /* RC_MSGLOG=1 (testing): the scenario, the place in it and a sum of the state, at the start of every message */
+            uint32_t sum = 0;
+            for (uint32_t i = 0; i < SIZE; i++) sum = sum * 31 + RD(0x4193c0 + i, 1);
+            fprintf(stderr, "[msg] scn %u at %u state %08x\n", (unsigned)RD(0x4193ea, 1), (unsigned)RD(0x41947c, 2), (unsigned)sum);
+        }
+        s_noted = 1;
+        return 0;
+    }
     if (fn == 0x40b480) {
         s_noted = 0;
         if (s_load && mode() == 1) {

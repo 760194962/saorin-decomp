@@ -1,7 +1,7 @@
 # LVNSX.EXE 的反编译（进行中）
 
 `LVNSX.EXE`（「痕」－番外編－，95,744 字节，SHA-1 `3c6ab01c5aefe17adf9380997b0377617fc01791`，1996-10-28）的逐字节匹配反编译。
-要用没打过 `_inmm.dll` 补丁的原版。移植目前仍用机器翻译的 `exe.c`，不用这里的源码。
+要用没打过 `_inmm.dll` 补丁的原版。发布的移植版仍用机器翻译的 `exe.c`；从这里的源码也能编出可运行的程序（见下「从源码运行」），还在对照阶段。
 
 | | |
 |---|---|
@@ -65,3 +65,23 @@ python lvnsx/tools/symbols.py                                              # 把
   接在 `cd_fade_out` 后面、换循环写法、加未用的局部变量都不变。
 - `WndProc` 的 `WM_NCPAINT`：三个 `GetSystemMetrics` 相加，怎么写（次序、括号、减负数、分步加到局部变量）编译器
   都排成 4、15、8，也不受函数里其他表达式影响；原版是 4、8、15。
+
+## 从源码运行
+
+`tools/port.py --lvnsx <目录>` 把 `lvnsx/match/*.c` 翻成能在 64 位机器上跑的 C（和 `SAORIN.EXE` 同一套办法），
+编译时加 `-DLVNSX -DLVNSX_SRC`，用同一个 `port/`：
+
+```
+python3 tools/port.py --lvnsx build/genx          # 要 pycparser 和 gcc（当预处理器用）
+gcc -DLVNSX -DLVNSX_SRC -O1 -w -fsigned-char -fwrapv -fno-strict-aliasing -Iport -Ibuild/genx $(sdl2-config --cflags) \
+  port/*.c build/genx/*.c -o build/lvnsx-src $(sdl2-config --libs) -lm
+```
+
+- `tools/lvnsx_inc/` 代替 Windows 头文件：类型按 Visual C++ 4.1 的 32 位布局，常量的值，句柄都是数。
+- `__asm` 块逐条翻成 C（`port.py` 的 `Asm2`），寄存器是局部变量，标志位每条指令都算。
+- 存档用的 4 个钩子（`rc_hook`）由 `port.py` 的 `HOOKS` 插在同样的 4 个函数开头；`port/lvnsx_save.c` 按地址调用游戏函数，
+  走 `calls.c` 的 `src_call`。入口直接调 `WinMain`，不经过 C 运行库的启动代码。
+- 还没对上的 4 个函数（`WndProc`、`in_18`、`cd_wait_end`、`save_read`）也在里面，用的是现在的源码。
+- 对照办法：两边加 `RC_MSGLOG=1`，每段文字开始时在日志里写剧本号、位置和存档状态的校验值；同样的 `RC_KEYS` 下比较两份日志。
+  已比到：从启动、标志、标题点进正文，第 1 个剧本的前 53 段文字，两边每一行都相同。没比过的：画面逐帧（正文里画面一直在动，
+  定时截图对不齐）、声音、存档读档、设置对话框、第 1 个剧本之后的内容、Switch 上的编译。

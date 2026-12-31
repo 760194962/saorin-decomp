@@ -1,4 +1,4 @@
-# saorin-nx
+# saorin-decomp
 
 《さおりんといっしょ!!》（Leaf，1996 Fan Disc）的还原与 Nintendo Switch 移植。先逐字节匹配反编译 `SAORIN.EXE`
 （主程序和小游戏），再把还原出的 C 源码移植过去；`LVNSX.EXE`（附赠的短篇，窗口标题的全名是「Leaf Visual Novel Series Vol.3x 「痕」－番外編－」）走静态翻译。仓库里没有游戏文件和编译器。
