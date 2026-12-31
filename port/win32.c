@@ -170,7 +170,7 @@ static void post(uint32_t msg, uint32_t wp, uint32_t lp) {
     int n = (g_qt + 1) % QN;
     if (n == g_qh) return;   /* full: dropped, as Windows does past 10000 */
     Msg *m = &g_q[g_qt];
-    m->hwnd = HWND_MAIN; m->msg = msg; m->wp = wp; m->lp = lp; m->time = SDL_GetTicks(); m->x = m->y = 0;
+    m->hwnd = HWND_MAIN; m->msg = msg; m->wp = wp; m->lp = lp; m->time = rc_ticks(); m->x = m->y = 0;
     g_qt = n;
 }
 static uint32_t send(uint32_t msg, uint32_t wp, uint32_t lp) {
@@ -179,12 +179,45 @@ static uint32_t send(uint32_t msg, uint32_t wp, uint32_t lp) {
     return rc_callback(g_wndproc, 4, a);
 }
 
+/* RC_VCLOCK=<ms>: a made-up clock for comparing two builds (testing).  It stands still except that it moves <ms>
+ * each time the program looks for a message and there is none, and by the length of its sleeps; so two builds that
+ * do the same see the same times, and nothing waits for real.  RC_KEYS goes by it, the sound is mixed by it.
+ * RC_VLOG=<file>: "<ms> fb|out <hash>" for every new picture (the program's own; with the port's menu on top),
+ * and the sound (audio.c).  RC_VEND=<ms>: the end. */
+static uint32_t g_vstep, g_vt = 1000, g_vend;
+static FILE *g_vlog;
+static void vclock_init(void) {
+    static int init;
+    if (init) return;
+    init = 1;
+    const char *e = getenv("RC_VCLOCK");
+    if (!e || atoi(e) <= 0) return;
+    g_vstep = (uint32_t)atoi(e);
+    if ((e = getenv("RC_VEND")) != NULL) g_vend = (uint32_t)strtoul(e, NULL, 10);
+    if ((e = getenv("RC_VLOG")) != NULL) g_vlog = fopen(e, "w");
+    audio_virtual(g_vlog);
+}
+uint32_t rc_ticks(void) { vclock_init(); return g_vstep ? g_vt : SDL_GetTicks(); }
+static void vclock_move(uint32_t ms) {
+    g_vt += ms;
+    audio_virtual_advance((int)ms, g_vt);
+    if (g_vend && g_vt >= g_vend) { if (g_vlog) fclose(g_vlog); exit(0); }
+}
+void rc_delay(uint32_t ms) { vclock_init(); if (g_vstep) vclock_move(ms); else SDL_Delay(ms); }
+static void vclock_picture(int which, const uint32_t *pix) {
+    static uint64_t last[2];
+    if (!g_vlog) return;
+    uint64_t h = 1469598103934665603ull;
+    for (int i = 0; i < 640 * SCR_H; i++) h = (h ^ (pix[i] & 0xffffffu)) * 1099511628211ull;
+    if (h != last[which]) { last[which] = h; fprintf(g_vlog, "%u %s %016llx\n", g_vt, which ? "out" : "fb", (unsigned long long)h); }
+}
+
 /* RC_SHOTS=<dir>: the screen saved every second (or every RC_SHOT_MS) as <dir>/NNNN.bmp (testing) */
 static void shots(void) {
     static const char *dir; static int init, n; static uint32_t next, every = 1000;
     if (!init) { init = 1; dir = getenv("RC_SHOTS"); const char *e = getenv("RC_SHOT_MS"); if (e && atoi(e) > 0) every = (uint32_t)atoi(e); }
-    if (!dir || SDL_GetTicks() < next) return;
-    next = SDL_GetTicks() + every;
+    if (!dir || rc_ticks() < next) return;
+    next = rc_ticks() + every;
     SDL_Surface *sf = SDL_CreateRGBSurfaceWithFormatFrom(g_shown, 640, SCR_H, 32, 640 * 4, SDL_PIXELFORMAT_ARGB8888);
     if (!sf) return;
     char p[1100]; snprintf(p, sizeof p, "%s/%04d.bmp", dir, n++);
@@ -241,7 +274,7 @@ static uint64_t g_shown_at;                /* when the last present came back */
 static void present(void) {
     uint32_t h = 2166136261u;
     for (int i = 0; i < 640 * SCR_H; i += 7) h = (h ^ g_fb[i]) * 16777619u;
-    if (h != g_fb_hash) { g_fb_hash = h; g_fb_changed = SDL_GetTicks(); }
+    if (h != g_fb_hash) { g_fb_hash = h; g_fb_changed = rc_ticks(); }
     g_dirty = 0;
     memcpy(g_shown, g_fb, sizeof g_shown);
     static int luma = -1;   /* RC_LUMA=1: the picture's mean brightness at each repaint, to time fades (testing) */
@@ -249,9 +282,10 @@ static void present(void) {
     if (luma) {
         uint64_t s = 0;
         for (int i = 0; i < 640 * SCR_H; i += 5) { uint32_t c = g_fb[i]; s += ((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) / 10; }
-        fprintf(stderr, "[luma] %u %.2f\n", SDL_GetTicks(), (double)s / (640 * SCR_H / 5));
+        fprintf(stderr, "[luma] %u %.2f\n", rc_ticks(), (double)s / (640 * SCR_H / 5));
     }
     ov_draw(g_shown);
+    if (g_vstep) vclock_picture(1, g_shown);
     shots();
     g_shown_at = SDL_GetPerformanceCounter();
     if (!g_tex) return;
@@ -265,6 +299,7 @@ static void present(void) {
 /* The screen gets the newest picture about 60 times a second; the game sets its own pace
  * (screen_show waits 40 ms between paints, the fades a few ms a step). */
 static void show(void) {
+    if (g_vstep) { vclock_picture(0, g_fb); g_dirty = 1; return; }
     if (SDL_GetPerformanceCounter() - g_shown_at >= SDL_GetPerformanceFrequency() * 15 / 1000) present();
     else g_dirty = 1;
 }
@@ -326,9 +361,9 @@ static uint32_t mci(uint32_t dev, uint32_t msg, uint32_t flags, uint32_t parms) 
     case 0x806: { /* MCI_PLAY: from track (TMSF) to the next */
         uint32_t from = (flags & 4) ? RD(parms + 4, 4) : 0;
         int t = (g_cd_tf == 10) ? (int)(from & 0xff) : 2;
-        if (getenv("RC_TRACE")) fprintf(stderr, "[cd] play track %d (flags %x, from %x, to %x, format %d) at %u ms\n", t, flags, from, (flags & 8) ? RD(parms + 8, 4) : 0, g_cd_tf, SDL_GetTicks());
+        if (getenv("RC_TRACE")) fprintf(stderr, "[cd] play track %d (flags %x, from %x, to %x, format %d) at %u ms\n", t, flags, from, (flags & 8) ? RD(parms + 8, 4) : 0, g_cd_tf, rc_ticks());
         if (audio_music_play(t, 0) != 0) { g_cd_track = -1; return 0; }
-        g_cd_track = t; g_cd_play_t0 = SDL_GetTicks();
+        g_cd_track = t; g_cd_play_t0 = rc_ticks();
         return 0;
     }
     case 0x814: { /* MCI_STATUS */
@@ -515,7 +550,7 @@ static void script_keys(void) {
     static const char *p; static int init, held; static uint32_t up_at, click_at, last_key, key_up_at;
     static int key_up_sc = -1;
     if (!init) { init = 1; p = getenv("RC_KEYS"); }
-    if (key_up_sc >= 0 && SDL_GetTicks() >= key_up_at) {
+    if (key_up_sc >= 0 && rc_ticks() >= key_up_at) {
         SDL_Event ev; memset(&ev, 0, sizeof ev);
         ev.type = SDL_KEYUP; ev.key.state = SDL_RELEASED; ev.key.keysym.scancode = (SDL_Scancode)key_up_sc;
         ev.key.keysym.sym = SDL_GetKeyFromScancode((SDL_Scancode)key_up_sc);
@@ -523,7 +558,7 @@ static void script_keys(void) {
         key_up_sc = -1;
     }
     if (key_up_sc >= 0) return;
-    if (held && SDL_GetTicks() >= up_at) {
+    if (held && rc_ticks() >= up_at) {
         g_keys[held] &= 1;
         if (held == 1) post(0x202, 0, 0); else post(0x101, (uint32_t)held, 0xc0000001u);
         held = 0;
@@ -541,26 +576,26 @@ static void script_keys(void) {
         unsigned ms = 0, vk = 0, mx = 0, my = 0, hold;
         if (p[0] == 's' && p[1] == ':') {   /* "s:vk": once the picture has been still 600 ms */
             if (sscanf(p + 2, "%x", &vk) != 1 || vk > 0xff) { p = NULL; break; }
-            if (SDL_GetTicks() - g_fb_changed < 600 || SDL_GetTicks() - last_key < 700) break;
+            if (rc_ticks() - g_fb_changed < 600 || rc_ticks() - last_key < 700) break;
             hold = 400;
             goto press;
         }
         unsigned sc = 0, khold = 150;
         int rk = *p == '+';
         if (sscanf(p + rk, "%u:k:%u:%u", &ms, &sc, &khold) >= 2) {   /* a real key (SDL scancode), through the menus */
-            if (SDL_GetTicks() < (rk ? last_key + ms : ms)) break;
+            if (rc_ticks() < (rk ? last_key + ms : ms)) break;
             SDL_Event ev; memset(&ev, 0, sizeof ev);
             ev.type = SDL_KEYDOWN; ev.key.state = SDL_PRESSED; ev.key.keysym.scancode = (SDL_Scancode)sc;
             ev.key.keysym.sym = SDL_GetKeyFromScancode((SDL_Scancode)sc);
             SDL_PushEvent(&ev);
-            key_up_sc = (int)sc; key_up_at = SDL_GetTicks() + khold; last_key = SDL_GetTicks();
+            key_up_sc = (int)sc; key_up_at = rc_ticks() + khold; last_key = rc_ticks();
             p = strchr(p, ',');
             if (p) p++;
             break;
         }
         int ax = 0, ay = 0;
         if (sscanf(p, "%u:a:%d:%d", &ms, &ax, &ay) == 3) {   /* the left stick to (x, y), -100..100 */
-            if (SDL_GetTicks() < ms) break;
+            if (rc_ticks() < ms) break;
             SDL_Event ev; memset(&ev, 0, sizeof ev);
             ev.type = SDL_CONTROLLERAXISMOTION; ev.caxis.axis = SDL_CONTROLLER_AXIS_LEFTX; ev.caxis.value = (Sint16)(ax * 327);
             SDL_PushEvent(&ev);
@@ -571,16 +606,33 @@ static void script_keys(void) {
             continue;
         }
         if (sscanf(p, "%u:v:%u:%u", &ms, &mx, &my) == 3) {   /* the mouse to (x, y) */
-            if (SDL_GetTicks() < ms) break;
+            if (rc_ticks() < ms) break;
             post(0x200, 0, (my << 16) | mx);
             p = strchr(p, ',');
             if (p) p++;
             continue;
         }
-        if (sscanf(p, "%u:t:%u:%u", &ms, &mx, &my) == 3) {   /* a real click at (x, y) of the window, through the menus */
-            if (SDL_GetTicks() < ms) break;
+#ifdef LVNSX
+        unsigned ca = 0, c0 = 0, c1 = 0;   /* "ms:c:address:a:b" calls a function of the program, "ms:w:address:n" writes a byte (hex) */
+        if ((sscanf(p, "%u:c:%x:%x:%x", &ms, &ca, &c0, &c1) >= 2 || sscanf(p, "%u:w:%x:%x", &ms, &ca, &c0) == 3) && ca >= 0x401000u) {
+            if (rc_ticks() < ms) break;
+            static int inside;                /* one call at a time; keys go on meanwhile */
+            int call = strchr(p, ':')[1] == 'c';
+            if (call && inside) break;
+            p = strchr(p, ',');
+            if (p) p++;
+            if (!call) { WR(ca, 1, c0); continue; }
+            fprintf(stderr, "[call] %x %x %x at %u\n", ca, c0, c1, rc_ticks());
+            inside = 1; lv_call(ca, c0, c1); inside = 0;
+            fprintf(stderr, "[call] %x back at %u\n", ca, rc_ticks());
+            break;
+        }
+#endif
+        char tr = 0;
+        if (sscanf(p, "%u:%c:%u:%u", &ms, &tr, &mx, &my) == 4 && (tr == 't' || tr == 'r')) {   /* a real click (r: the right button) at (x, y) of the window, through the menus */
+            if (rc_ticks() < ms) break;
             SDL_Event ev; memset(&ev, 0, sizeof ev);
-            ev.type = SDL_MOUSEBUTTONDOWN; ev.button.button = SDL_BUTTON_LEFT; ev.button.x = (int)mx; ev.button.y = (int)my;
+            ev.type = SDL_MOUSEBUTTONDOWN; ev.button.button = tr == 'r' ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT; ev.button.x = (int)mx; ev.button.y = (int)my;
             SDL_PushEvent(&ev);
             ev.type = SDL_MOUSEBUTTONUP;
             SDL_PushEvent(&ev);
@@ -589,13 +641,13 @@ static void script_keys(void) {
             continue;
         }
         if (sscanf(p, "%u:m:%u:%u", &ms, &mx, &my) == 3) {   /* the mouse to (x, y), a left click 300 ms later */
-            if (SDL_GetTicks() < ms) break;
+            if (rc_ticks() < ms) break;
             uint32_t lp = (my << 16) | mx;
-            if (!click_at) { post(0x200, 0, lp); click_at = SDL_GetTicks() + 300; break; }
-            if (SDL_GetTicks() < click_at) break;
+            if (!click_at) { post(0x200, 0, lp); click_at = rc_ticks() + 300; break; }
+            if (rc_ticks() < click_at) break;
             click_at = 0;
             g_keys[1] = 0x80; post(0x201, 1, lp);
-            held = 1; up_at = SDL_GetTicks() + 150;
+            held = 1; up_at = rc_ticks() + 150;
             p = strchr(p, ',');
             if (p) p++;
             continue;
@@ -604,10 +656,10 @@ static void script_keys(void) {
         int rel = *p == '+';   /* "+ms:vk": ms after the previous key went down */
         int nf = sscanf(p + rel, "%u:%x:%u", &ms, &vk, &hl);
         if (nf < 2 || vk > 0xff) { p = NULL; break; }
-        if (SDL_GetTicks() < (rel ? last_key + ms : ms)) break;
+        if (rc_ticks() < (rel ? last_key + ms : ms)) break;
         hold = hl;
     press:
-        held = (int)vk; up_at = SDL_GetTicks() + hold; last_key = SDL_GetTicks();
+        held = (int)vk; up_at = rc_ticks() + hold; last_key = rc_ticks();
         g_keys[vk] = (uint8_t)(0x80 | ((g_keys[vk] & 1) ^ 1));
         post(0x100, vk, 1u);
         p = strchr(p, ',');
@@ -622,7 +674,7 @@ static void pump(void) {
 #ifdef LVNSX
     lv_poll();
 #endif
-    if (g_quit && SDL_GetTicks() - g_quit_at > 3000) {   /* some loops (the manual's) do not look whether the program is to end */
+    if (g_quit && rc_ticks() - g_quit_at > 3000) {   /* some loops (the manual's) do not look whether the program is to end */
         audio_quit();
         rc_win32_quit();
         next_go();
@@ -634,7 +686,7 @@ static void pump(void) {
     while (SDL_PollEvent(&e)) {
         if (ov_event(&e)) continue;
         switch (e.type) {
-        case SDL_QUIT: post(0x10, 0, 0); if (!g_quit) { g_quit = 1; g_quit_at = SDL_GetTicks(); } break;   /* WM_CLOSE */
+        case SDL_QUIT: post(0x10, 0, 0); if (!g_quit) { g_quit = 1; g_quit_at = rc_ticks(); } break;   /* WM_CLOSE */
         case SDL_KEYDOWN: case SDL_KEYUP: {
             int vk = vk_of(e.key.keysym.sym);
             if (!vk) break;
@@ -670,19 +722,20 @@ static void pump(void) {
     if (was_open != ov_is_open()) present();   /* the menu opened or closed: show it now */
     else if (ov_is_open() || ov_cursor_active() || ov_notice_active()) {   /* the game may not repaint while it waits */
         static uint32_t last;
-        if (SDL_GetTicks() - last >= 50) { last = SDL_GetTicks(); present(); }
+        if (rc_ticks() - last >= 50) { last = rc_ticks(); present(); }
     }
-    if (g_dirty) show();
+    if (g_vstep) { if (g_dirty) present(); }
+    else if (g_dirty) show();
     /* A waiting game paints nothing, but the display can lose the picture meanwhile (the Switch put
        in its dock gets a new, black one), so it is sent again now and then */
     else if (SDL_GetPerformanceCounter() - g_shown_at >= SDL_GetPerformanceFrequency() / 10) present();
     wave_poll();
-    if (g_timer_ms && (int32_t)(SDL_GetTicks() - g_timer_at) >= 0) { g_timer_at = SDL_GetTicks() + g_timer_ms; post(0x113, 1, 0); }
+    if (g_timer_ms && (int32_t)(rc_ticks() - g_timer_at) >= 0) { g_timer_at = rc_ticks() + g_timer_ms; post(0x113, 1, 0); }
 }
 static int take(uint32_t m, int remove) {
     if (g_qh == g_qt) {
         if (!g_invalid) return 0;
-        Msg p = { HWND_MAIN, 0x0f, 0, 0, SDL_GetTicks(), 0, 0 };   /* WM_PAINT */
+        Msg p = { HWND_MAIN, 0x0f, 0, 0, rc_ticks(), 0, 0 };   /* WM_PAINT */
         mem_put(m, &p, 28);
         return 1;
     }
@@ -729,10 +782,12 @@ static void run_messages(void) {
  * and the processor rests when nothing else happens. */
 static void turn(void) {
 #ifndef LVNSX
+    vclock_init();
+    if (g_vstep) { vclock_move(g_vstep); run_messages(); return; }
     static uint32_t last, asked;
-    uint32_t now = SDL_GetTicks();
+    uint32_t now = rc_ticks();
     if (now != last) { last = now; asked = 0; run_messages(); }
-    else if (++asked > 20) { asked = 0; SDL_Delay(1); }
+    else if (++asked > 20) { asked = 0; rc_delay(1); }
 #endif
 }
 
@@ -782,14 +837,14 @@ void x86_api(int i) {
     case API_GlobalFree: heap_free(ARG(0)); r = 0; break;
     case API_lstrlenA: { uint32_t a = ARG(0), n = 0; if (a) while (RD(a + n, 1)) n++; r = n; break; }
     /* time */
-    case API_GetTickCount: turn(); r = SDL_GetTicks() * rc_fast(); break;
-    case API_Sleep: SDL_Delay(ARG(0) / rc_fast()); run_messages(); break;
+    case API_GetTickCount: turn(); r = rc_ticks() * rc_fast(); break;
+    case API_Sleep: rc_delay(ARG(0) / rc_fast()); run_messages(); break;
     case API_GetSystemTime: {   /* seeds the random numbers, and is the date the greetings go by */
         time_t t = time(NULL);
         t += t - mktime(gmtime(&t)) - 9 * 3600;   /* the game adds Japan's 9 hours: it is to show the time here */
         struct tm *u = gmtime(&t);
         uint16_t st[8] = { (uint16_t)(u->tm_year + 1900), (uint16_t)(u->tm_mon + 1), (uint16_t)u->tm_wday, (uint16_t)u->tm_mday,
-                           (uint16_t)u->tm_hour, (uint16_t)u->tm_min, (uint16_t)u->tm_sec, (uint16_t)(SDL_GetTicks() % 1000) };
+                           (uint16_t)u->tm_hour, (uint16_t)u->tm_min, (uint16_t)u->tm_sec, (uint16_t)(rc_ticks() % 1000) };
         if (getenv("RC_FIXED_TIME")) {   /* tests: makes a run repeatable */
             uint16_t f[8] = { 1997, 1, 1, 6, 12, 0, 0, 0 };
             memcpy(st, f, sizeof st);
@@ -797,7 +852,7 @@ void x86_api(int i) {
         mem_put(ARG(0), st, 16); break;
     }
     case API_CreateThread: g_thread_fn = ARG(2); g_thread_arg = ARG(3); if (ARG(5)) WR(ARG(5), 4, 1); r = 0x00b00030u; break;   /* begins in GetMessage */
-    case API_SetTimer: g_timer_ms = ARG(2); g_timer_at = SDL_GetTicks() + g_timer_ms; r = ARG(1); break;
+    case API_SetTimer: g_timer_ms = ARG(2); g_timer_at = rc_ticks() + g_timer_ms; r = ARG(1); break;
     case API_KillTimer: g_timer_ms = 0; r = 1; break;
     case API_CreateSemaphoreA: r = h_new(H_SEM); break;
     case API_WaitForSingleObject: turn(); r = 0; break;   /* never taken; input_get does nothing else in some loops */
@@ -1055,7 +1110,7 @@ void x86_api(int i) {
                 pump();
                 if (g_quit) ans = two;   /* closed meanwhile: as if cancelled */
                 if (ans >= 0) { ov_ask_close(); break; }
-                SDL_Delay(5);
+                rc_delay(5);
             }
             present();
         }
@@ -1070,9 +1125,10 @@ void x86_api(int i) {
         /* what its waits call over and over; the processor rests when nothing came */
         if (g_qh == g_qt && !g_invalid) {
             static uint32_t last, asked;
-            uint32_t now = SDL_GetTicks();
-            if (now != last) { last = now; asked = 0; pump(); }
-            else if (++asked > 4) { asked = 0; SDL_Delay(1); }
+            uint32_t now = rc_ticks();
+            if (g_vstep) { vclock_move(g_vstep); pump(); }
+            else if (now != last) { last = now; asked = 0; pump(); }
+            else if (++asked > 4) { asked = 0; rc_delay(1); }
         }
 #else
         pump();
@@ -1083,7 +1139,7 @@ void x86_api(int i) {
         for (;;) {
             pump();
             if (take(ARG(0), 1)) { r = RD(ARG(0) + 4, 4) == 0x12 ? 0u : 1u; break; }
-            SDL_Delay(5);
+            rc_delay(5);
         }
         break;
     case API_TranslateMessage: r = 0; break;
@@ -1116,7 +1172,7 @@ void x86_api(int i) {
     case API_waveOutUnprepareHeader: WR(ARG(1) + 16, 4, RD(ARG(1) + 16, 4) & ~2u); r = 0; break;
     case API_waveOutWrite: {
         uint32_t h = ARG(1), data = RD(h, 4), len = RD(h + 4, 4), fl = RD(h + 16, 4), loops = RD(h + 20, 4);
-        if (trace) fprintf(stderr, "[wave] write %u bytes, flags %x, loops %u, at %u ms\n", len, fl, loops, SDL_GetTicks());
+        if (trace) fprintf(stderr, "[wave] write %u bytes, flags %x, loops %u, at %u ms\n", len, fl, loops, rc_ticks());
         audio_se_stop();
         free(g_wave_pcm);
         uint32_t ns = len / 2;                      /* 16 bit */
@@ -1203,7 +1259,7 @@ void x86_api(int i) {
         r = n; break;
     }
     case API_GetLocalTime: {                         /* the date in a saved game */
-        time_t t = time(NULL); struct tm *u = localtime(&t);
+        time_t t = g_vstep ? (time_t)(900000000 + g_vt / 1000) : time(NULL); struct tm *u = localtime(&t);
         uint16_t st[8] = { (uint16_t)(u->tm_year + 1900), (uint16_t)(u->tm_mon + 1), (uint16_t)u->tm_wday, (uint16_t)u->tm_mday,
                            (uint16_t)u->tm_hour, (uint16_t)u->tm_min, (uint16_t)u->tm_sec, 0 };
         mem_put(ARG(0), st, 16); break;
@@ -1243,6 +1299,7 @@ void x86_api(int i) {
 
 /* ---- set-up ---- */
 int rc_win32_init(const char *game_dir, const char *save_dir, int scale) {
+    vclock_init();
     snprintf(g_game_dir, sizeof g_game_dir, "%s", game_dir);
     snprintf(g_save_dir, sizeof g_save_dir, "%s", save_dir);
     rc_save_recover();
@@ -1309,7 +1366,7 @@ void rc_release_keys(void) {
 
 void rc_picture(const uint32_t *argb) { memcpy(g_fb, argb, sizeof(uint32_t) * 640 * SCR_H); present(); }
 void rc_script(void) { script_keys(); shots(); }
-void rc_close(void) { g_quit = 1; g_quit_at = SDL_GetTicks(); }
+void rc_close(void) { g_quit = 1; g_quit_at = rc_ticks(); }
 int rc_closing(void) { return g_quit; }
 void rc_apply_video(void) {
     if (!g_win || !g_ren || !g_tex) return;

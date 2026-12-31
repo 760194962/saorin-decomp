@@ -48,11 +48,15 @@ int lv_slot(int slot, char *out, size_t cap) {
 }
 
 /* From inside a call of the program to Windows: its registers are put back. */
+void lv_call(uint32_t fn, uint32_t a, uint32_t b) {
+    uint32_t arg[2] = { a, b }, r[8] = { eax, ebx, ecx, edx, esi, edi, ebp, x86_fn };
+    rc_callback(fn, 2, arg);
+    eax = r[0]; ebx = r[1]; ecx = r[2]; edx = r[3]; esi = r[4]; edi = r[5]; ebp = r[6]; x86_fn = r[7];
+}
+
 int lv_save(int slot) {
     if (!lv_can_save()) return 0;
-    uint32_t a = (uint32_t)slot, r[8] = { eax, ebx, ecx, edx, esi, edi, ebp, x86_fn };
-    rc_callback(0x4049b0, 1, &a);
-    eax = r[0]; ebx = r[1]; ecx = r[2]; edx = r[3]; esi = r[4]; edi = r[5]; ebp = r[6]; x86_fn = r[7];
+    lv_call(0x4049b0, (uint32_t)slot, 0);
     return lv_slot(slot, NULL, 0);
 }
 
@@ -62,8 +66,8 @@ void lv_load(int slot) { if (lv_can_load() && lv_slot(slot, NULL, 0)) s_load = s
  * to 0x40b480. */
 void lv_poll(void) {
     static uint32_t last;
-    if (!s_load || SDL_GetTicks() - last < 150) return;
-    last = SDL_GetTicks();
+    if (!s_load || rc_ticks() - last < 150) return;
+    last = rc_ticks();
     if (mode() == 4) rc_press(2, -1, 0);
     else if (mode() == 0) rc_press(1, 0xf0 + 20, 0x104 + 12);
 }

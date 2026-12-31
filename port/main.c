@@ -3,7 +3,7 @@
 #include <switch.h>
 #endif
 /* SAORIN.EXE from its decompiled sources (match/, translated by tools/port.py) on the Windows of win32.c;
- * with LVNSX defined, the bonus scenario LVNSX.EXE (lvnsx/exe.c, see recomp_rt.h) instead.
+ * with LVNSX defined, the bonus scenario LVNSX.EXE instead (lvnsx/exe.c, or lvnsx/match with LVNSX_SRC).
  *
  *   saorin --dir <game directory> [--save <dir>] [--font <ttf>] [--scale n] [--back <program>]
  *

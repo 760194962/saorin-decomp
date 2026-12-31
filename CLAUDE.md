@@ -35,7 +35,8 @@
 - `tools/port.py`：读 `match/`，局部变量按原来的栈位置放在客体内存里。`match/` 是唯一底本，改动要能通过 `match.py`；
   只属于移植的改动写在 `port.py`（`port_only`）或 `port/`。用到新的 Windows 函数时加进 `port/api.h` 和 `port/win32.c`。
 - 游戏线程不是真线程：`GetMessage` 里直接运行它，它看时钟、看按键、睡眠时顺便派发窗口消息。
-- `LVNSX.EXE`：`tools/lvnsx.sh` 把整个 exe 翻成 `lvnsx/exe.c`（已提交，不要手改）。`port/` 是两个程序共用的，差别都在 `#ifdef LVNSX`：
+- `LVNSX.EXE`：Switch 版从 `lvnsx/match/` 的源码编（`tools/port.py --lvnsx`，编译时加 `-DLVNSX -DLVNSX_SRC`）；翻译版只留作对照
+  （`make -f Makefile.switch PROGRAM=lvnsx LVNSX_FROM=exe`）。翻译版：`tools/lvnsx.sh` 把整个 exe 翻成 `lvnsx/exe.c`（已提交，不要手改）。`port/` 是两个程序共用的，差别都在 `#ifdef LVNSX`：
   画面 640x400（`SCR_H`）、只有一个线程、消息由程序自己取，所以 `GetTickCount` 里不派发消息。只有它用的接口在 `api.h` 末尾。
   移植菜单里的开关通过打开它原来的设置对话框生效（`win32.c` 的 `k_checks`）。改了 `port/` 后两个程序都要编译、都要跑。
 - 选择画面（`port/launcher.c`）在 `saorin-nx.nro` 里，两个程序没有合并：用 `envSetNextLoad` 互相启动，`--back` 是番外編的返回路径。
@@ -47,7 +48,9 @@
 - 屏幕是 256 色的：`g_idx` 存颜色号，换调色板时整屏重新上色，淡入淡出全靠它。
 - 按键状态按「已取出的消息」算，不按实际时刻算，否则快速按放会漏键。
 - 调试用的环境变量：`RC_MSGLOG=1`（番外編：每段文字开始时记下剧本位置和状态校验值，用来对照翻译版和源码版）、`RC_SHOTS=<目录>` 截图、`RC_SHOT_MS`、`RC_KEYS` 脚本按键（`ms:虚拟键` 直接给游戏；`ms:k:扫描码`、`ms:t:x:y` 是真按键和点击，会经过移植菜单和对话框）、`RC_CTL=<文件>` 运行中追加按键（格式见
-  `port/win32.c` 的 `script_keys`）、`RC_FAST=<倍速>`、`RC_POINTER=x,y`（不用摇杆，在该处画出摇杆指针）、`RC_FIXED_TIME`、`RC_TRACE=1`。无窗口运行加 `SDL_VIDEODRIVER=dummy`。
+  `port/win32.c` 的 `script_keys`）、`RC_FAST=<倍速>`、`RC_POINTER=x,y`（不用摇杆，在该处画出摇杆指针）、`RC_FIXED_TIME`、`RC_TRACE=1`。
+  逐帧比较两个版本用 `RC_VCLOCK=10`（假时钟，等消息和睡眠时才走，不真的等）、`RC_VEND`（结束毫秒）、`RC_VLOG=<文件>`（画面和声音的校验值），
+  只属于番外編的 `RC_KEYS` 写法 `ms:c:地址:a:b`（调用游戏函数）、`ms:w:地址:值`（写一个字节）；右键点击是 `ms:r:x:y`。脚本见 `lvnsx/tools/compare.sh`。无窗口运行加 `SDL_VIDEODRIVER=dummy`。
 
 ## 建议顺序
 

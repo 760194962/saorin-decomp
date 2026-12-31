@@ -2,6 +2,7 @@
 # Nintendo Switch build (devkitPro / devkitA64 + libnx + switch-sdl2)
 #   make -f Makefile.switch                 saorin-nx.nro, from SAORIN.EXE
 #   make -f Makefile.switch PROGRAM=lvnsx   lvnsx-nx.nro, from LVNSX.EXE
+#   ... PROGRAM=lvnsx LVNSX_FROM=exe        the same from lvnsx/exe.c, translated from the exe, to compare
 #---------------------------------------------------------------------------------
 .SUFFIXES:
 
@@ -13,12 +14,18 @@ TOPDIR ?= $(CURDIR)
 include $(DEVKITPRO)/libnx/switch_rules
 
 PROGRAM     ?= saorin
-export PROGRAM
+LVNSX_FROM  ?= match
+export PROGRAM LVNSX_FROM
 INCLUDES    := port
 ifeq ($(PROGRAM),lvnsx)
 TARGET      := lvnsx-nx
-BUILD       := build-switch-lvnsx
+ifeq ($(LVNSX_FROM),exe)
+BUILD       := build-switch-lvnsx-exe
 DEFINES     := -DLVNSX
+else
+BUILD       := build-switch-lvnsx
+DEFINES     := -DLVNSX -DLVNSX_SRC
+endif
 APP_TITLE   := 「痕」－番外編－
 else
 TARGET      := saorin-nx
@@ -29,15 +36,20 @@ APP_AUTHOR  := Leaf
 # the version of the original programs (LVNSX.EXE says 1.0, SAORIN.EXE none): fixed, not raised with the port
 APP_VERSION := 1.0.0
 
-# match/ translated by tools/port.py into $(BUILD)/gen, on the Windows of port/win32.c.
-# Needs python3 with pycparser.  LVNSX.EXE is lvnsx/exe.c, translated beforehand by tools/lvnsx.sh.
+# match/ or lvnsx/match/ translated by tools/port.py into $(BUILD)/gen, on the Windows of port/win32.c.
+# Needs python3 with pycparser; the sources of LVNSX.EXE go through the preprocessor of $(CC) as well.
 ROOT       := $(if $(filter $(BUILD),$(notdir $(CURDIR))),$(CURDIR)/..,$(CURDIR))
-ifeq ($(PROGRAM),lvnsx)
+ifeq ($(PROGRAM)-$(LVNSX_FROM),lvnsx-exe)
 GEN_FILES  := exe.c
 GEN_DIR    := $(ROOT)/lvnsx
 else
 GEN_DIR    := gen
+ifeq ($(PROGRAM),lvnsx)
+PORT_ARGS  := --lvnsx
+GEN_FILES  := $(notdir $(wildcard $(ROOT)/lvnsx/match/*.c)) calls.c
+else
 GEN_FILES  := $(notdir $(wildcard $(ROOT)/match/*.c)) calls.c
+endif
 endif
 PORT_FILES := main.c rt.c win32.c overlay.c disc.c audio.c font.c launcher.c lvnsx_save.c
 WA_FLAGS   := -w -fsigned-char -fwrapv -fno-strict-aliasing
@@ -76,8 +88,8 @@ all: $(BUILD)
 
 $(BUILD):
 	@[ -d $@ ] || mkdir -p $@
-ifneq ($(PROGRAM),lvnsx)
-	@python3 tools/port.py $@/gen
+ifneq ($(GEN_FILES),exe.c)
+	@CC="$(CC)" python3 tools/port.py $(PORT_ARGS) $@/gen
 endif
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile.switch
 

@@ -35,6 +35,8 @@
 #define LOOP_TRIM_FRAMES ((uint64_t)187 * RATE / 75)
 
 static SDL_AudioDeviceID dev;
+static int virt;                 /* RC_VCLOCK (win32.c): no device */
+static FILE *virt_log;
 static char music_dir[1024];
 static char ost_dir[1024];             /* the other music CD, if it is there: a cue, or a FLAC or mp3 for each track */
 static Disc ost_disc;
@@ -312,11 +314,32 @@ static void mix(void *ud, Uint8 *stream, int bytes) {
     }
 }
 
+void audio_virtual(FILE *log) { virt = 1; virt_log = log; }
+/* The sound of the next ms.  Logged: what plays, when it changes, and a hash of all samples so far every second. */
+void audio_virtual_advance(int ms, unsigned now) {
+    static int16_t out[1024 * 2]; static uint64_t h = 1469598103934665603ull;
+    static int was_mu = -1, was_se; static unsigned next;
+    int left = ms * RATE / 1000;
+    if (!virt) return;
+    while (left > 0) {
+        int n = left > 1024 ? 1024 : left;
+        mix(NULL, (Uint8 *)out, n * 4);
+        for (int i = 0; i < n * 2; i++) h = (h ^ (uint16_t)out[i]) * 1099511628211ull;
+        left -= n;
+    }
+    if (!virt_log) return;
+    int m = mu.playing ? mu.track : -1, e = se.playing;
+    if (m != was_mu) { was_mu = m; fprintf(virt_log, "%u music %d\n", now, m); }
+    if (e != was_se) { was_se = e; fprintf(virt_log, "%u se %d\n", now, e); }
+    if (now >= next) { next = now + 1000; fprintf(virt_log, "%u pcm %016llx\n", now, (unsigned long long)h); }
+}
+
 void audio_use_disc(const Disc *d) { disc = d; }
 
 int audio_init(const char *data_dir) {
     snprintf(music_dir, sizeof music_dir, "%s/music", data_dir);
     snprintf(ost_dir, sizeof ost_dir, "%s/ost", data_dir);
+    if (virt) return 0;
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) return -1;
     SDL_AudioSpec want = {0}, have;
     want.freq = RATE; want.format = AUDIO_S16SYS; want.channels = 2; want.samples = 1024; want.callback = mix;
@@ -350,7 +373,7 @@ int audio_track_length_ms(int track) {
 }
 
 int audio_music_play(int track, int loop) {
-    if (!dev) return -1;
+    if (!dev && !virt) return -1;
     Src s;
     if (src_open(&s, track, loop) != 0) return -1;
     SDL_LockAudioDevice(dev);
@@ -362,7 +385,7 @@ int audio_music_play(int track, int loop) {
 }
 
 int audio_music_fade_then_play(int ms, int track, int loop) {
-    if (!dev) return -1;
+    if (!dev && !virt) return -1;
     Src s;
     int rc = src_open(&s, track, loop);
     SDL_LockAudioDevice(dev);
@@ -377,12 +400,12 @@ int audio_music_fade_then_play(int ms, int track, int loop) {
 }
 
 void audio_music_stop(void) {
-    if (!dev) return;
+    if (!dev && !virt) return;
     SDL_LockAudioDevice(dev); src_close(&mu); src_close(&nx); nx_ready = 0; fade_total = fade_left = 0; SDL_UnlockAudioDevice(dev);
 }
 
 void audio_music_fadeout(int ms) {
-    if (!dev) return;
+    if (!dev && !virt) return;
     SDL_LockAudioDevice(dev);
     src_close(&nx); nx_ready = 0;
     if (mu.playing && !fade_total) { fade_total = fade_left = ms * RATE / 1000; if (!fade_total) mu.playing = 0; }
@@ -390,7 +413,7 @@ void audio_music_fadeout(int ms) {
 }
 
 void audio_music_set_loop(int loop) {
-    if (!dev) return;
+    if (!dev && !virt) return;
     SDL_LockAudioDevice(dev);
     if (mu.track >= 0) mu.loop = loop && mu.cut;
     if (loop && mu.track >= 0 && !mu.playing && mu.cut && !nx_ready) { src_rewind(&mu); mu.playing = 1; }
@@ -399,7 +422,7 @@ void audio_music_set_loop(int loop) {
 
 int audio_music_track(void) {
     int trk;
-    if (!dev) return -1;
+    if (!dev && !virt) return -1;
     SDL_LockAudioDevice(dev);
     trk = mu.playing ? mu.track : -1;
     SDL_UnlockAudioDevice(dev);
@@ -408,7 +431,7 @@ int audio_music_track(void) {
 
 int audio_music_remaining_ms(void) {
     int rem = 0;
-    if (!dev) return 0;
+    if (!dev && !virt) return 0;
     SDL_LockAudioDevice(dev);
     if (!mu.playing) rem = 0;
     else if (mu.loop) rem = -1;
@@ -422,7 +445,7 @@ int audio_music_remaining_ms(void) {
 
 int audio_music_pos_ms(void) {
     int pos = -1;
-    if (!dev) return -1;
+    if (!dev && !virt) return -1;
     SDL_LockAudioDevice(dev);
     if (mu.playing && mu.track >= 0) {
         pos = (int)((mu.pos * 1000u) / RATE);
@@ -432,7 +455,7 @@ int audio_music_pos_ms(void) {
 }
 
 void audio_se_load(const int16_t *pcm, size_t n) {
-    if (!dev) return;
+    if (!dev && !virt) return;
     int16_t *copy = malloc(n * 2 + 2);
     if (!copy) return;
     memcpy(copy, pcm, n * 2);
@@ -444,12 +467,12 @@ void audio_se_load(const int16_t *pcm, size_t n) {
 }
 
 void audio_se_unload(void) {
-    if (!dev) return;
+    if (!dev && !virt) return;
     SDL_LockAudioDevice(dev); free(se.pcm); memset(&se, 0, sizeof se); SDL_UnlockAudioDevice(dev);
 }
 
 void audio_se_play(int loops, int fadein_ms) {
-    if (!dev) return;
+    if (!dev && !virt) return;
     SDL_LockAudioDevice(dev);
     if (se.pcm) {
         se.playing = 1; se.pos = 0; se.loops_left = loops > 0 ? loops : -1;
@@ -460,14 +483,14 @@ void audio_se_play(int loops, int fadein_ms) {
 }
 
 void audio_se_stop(void) {
-    if (!dev) return;
+    if (!dev && !virt) return;
     SDL_LockAudioDevice(dev);
     se.playing = 0; se.fade_total = se.fade_left = 0;
     SDL_UnlockAudioDevice(dev);
 }
 
 void audio_se_fadeout(int ms) {
-    if (!dev) return;
+    if (!dev && !virt) return;
     SDL_LockAudioDevice(dev);
     if (se.playing) { se.fade_total = se.fade_left = ms * RATE / 1000; if (!se.fade_total) se.playing = 0; }
     SDL_UnlockAudioDevice(dev);
@@ -475,7 +498,7 @@ void audio_se_fadeout(int ms) {
 
 int audio_se_remaining_ms(void) {
     int rem = 0;
-    if (!dev) return 0;
+    if (!dev && !virt) return 0;
     SDL_LockAudioDevice(dev);
     if (!se.playing) rem = 0;
     else if (se.loops_left < 0) rem = -1;

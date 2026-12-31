@@ -1,7 +1,7 @@
 # saorin-decomp
 
 《さおりんといっしょ!!》（Leaf，1996 Fan Disc）的还原与 Nintendo Switch 移植。先逐字节匹配反编译 `SAORIN.EXE`
-（主程序和小游戏），再把还原出的 C 源码移植过去；`LVNSX.EXE`（附赠的短篇，窗口标题的全名是「Leaf Visual Novel Series Vol.3x 「痕」－番外編－」）走静态翻译。仓库里没有游戏文件和编译器。
+（主程序和小游戏），再把还原出的 C 源码移植过去；`LVNSX.EXE`（附赠的短篇，窗口标题的全名是「Leaf Visual Novel Series Vol.3x 「痕」－番外編－」）同样从反编译的源码移植。仓库里没有游戏文件和编译器。
 
 `SAORIN.EXE`：363,008 字节，SHA-1 `67ffe3db5bfa5a286c53f17fe598e191ca28e473`，1996-11-05，Visual C++ 4.1 的 **Debug 版**（`/Od`，增量链接）。
 
@@ -25,18 +25,24 @@ gcc -O2 -w -fsigned-char -fwrapv -fno-strict-aliasing -Iport -Ibuild/gen $(sdl2-
   port/*.c build/gen/*.c -o build/saorin $(sdl2-config --libs) -lm
 build/saorin --dir <游戏文件夹> --save <存档文件夹>
 ```
-`LVNSX.EXE`（95,744 字节，SHA-1 `3c6ab01c5aefe17adf9380997b0377617fc01791`，1996-10-28）逐条指令翻成了 `lvnsx/exe.c`，
-用的是同一个 `port/`，编译时加 `-DLVNSX`：
+`LVNSX.EXE`（95,744 字节，SHA-1 `3c6ab01c5aefe17adf9380997b0377617fc01791`，1996-10-28）从 `lvnsx/match/` 的源码编，
+用的是同一个 `port/`：
+```
+python3 tools/port.py --lvnsx build/genx      # 还要 gcc，当预处理器用
+gcc -DLVNSX -DLVNSX_SRC -O2 -w -fsigned-char -fwrapv -fno-strict-aliasing -Iport -Ibuild/genx $(sdl2-config --cflags) \
+  port/*.c build/genx/*.c -o build/lvnsx $(sdl2-config --libs) -lm
+```
+还有 4 个函数没和原版逐字节对上，所以留着逐条指令翻译的 `lvnsx/exe.c` 作对照；两版逐帧比过，结果见 `lvnsx/README.md`：
 ```
 sh tools/lvnsx.sh LVNSX.EXE        # 重新生成 lvnsx/（要没打过补丁的原版，pip install capstone pefile）
 gcc -DLVNSX -O2 -w -fsigned-char -fwrapv -fno-strict-aliasing -Iport $(sdl2-config --cflags) \
-  port/*.c lvnsx/exe.c -o build/lvnsx $(sdl2-config --libs) -lm
+  port/*.c lvnsx/exe.c -o build/lvnsx-exe $(sdl2-config --libs) -lm
 ```
 最省事的办法是 Actions 产物里的 **`saorin-packer`**：解开后用浏览器打开 `saorin-packer.html`，拖入游戏文件夹（或光盘镜像），
 就得到可以直接解压到 SD 卡的压缩包，两个程序都在里面，图标取自你自己的 exe。文件不上传，断网也能用。
 页面的源码是 `web/index.html`，`tools/packer.py` 把编译好的两个 NRO 放进去。
 
-自己编译：`make -f Makefile.switch`，再加 `PROGRAM=lvnsx` 做第二个，或直接用 GitHub Actions 的产物（两个都在里面）。
+自己编译：`make -f Makefile.switch`，再加 `PROGRAM=lvnsx` 做第二个（加 `LVNSX_FROM=exe` 则用翻译版），或直接用 GitHub Actions 的产物（两个都在里面）。
 
 全部放进 `sdmc:/switch/saorin-nx/`：`saorin-nx.nro`、`lvnsx-nx.nro`、`SAORIN.EXE`、`LVNSX.EXE`（打过 `_inmm.dll` 音乐补丁的也能用）、全部 `.PAK`。
 音乐放在其中的 `music/`，名为 `Track02.mp3` 或 `02 Track 2.mp3`；也可以改放整张光盘的 cue/bin。「音楽の部屋」的原声 CD 放在 `ost/`（见下）。存档和移植菜单的设置（`port.cfg`）写在 `save/`。

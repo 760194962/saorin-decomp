@@ -27,6 +27,8 @@ void rc_lclick(int down);
 void rc_mouse_move(int x, int y);
 void rc_mouse_get(int *x, int *y);
 void rc_mouse_at(int wx, int wy, int *x, int *y);   /* window to game coordinates */
+uint32_t rc_ticks(void);                /* SDL_GetTicks and SDL_Delay, or the clock of RC_VCLOCK */
+void rc_delay(uint32_t ms);
 void rc_release_keys(void);
 int  rc_menu(void);                    /* the menu bar the game has set: 101 the program, 102 card game, 103 race */
 int  rc_menu_checked(int id);
@@ -48,6 +50,7 @@ int  lv_can_load(void);
 int  lv_save(int slot);
 void lv_load(int slot);                /* done as soon as the program comes to a place where it can */
 void lv_poll(void);
+void lv_call(uint32_t fn, uint32_t a, uint32_t b);   /* a function of the program, from inside its call to Windows */
 void rc_press(int button, int x, int y);   /* win32.c: a press of the mouse as the program hears it; x < 0: where it is */
 #endif
 #define SAVE_FAILED "SAVE FAILED - IS THE CARD FULL?"

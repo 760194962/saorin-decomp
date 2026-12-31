@@ -19,3 +19,4 @@ build-switch/
 *.elf
 *.nacp
 build-switch-lvnsx/
+build-switch-lvnsx-exe/

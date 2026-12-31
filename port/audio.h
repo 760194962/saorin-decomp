@@ -2,6 +2,7 @@
 #define TH_AUDIO_H
 #include <stdint.h>
 #include <stddef.h>
+#include <stdio.h>
 #include "disc.h"
 
 /* CD music from the disc image, or else <dir>/music/TrackNN.mp3 (the files
@@ -10,6 +11,8 @@
 int  audio_init(const char *data_dir);
 void audio_use_disc(const Disc *d);           /* play CD-DA from the image instead of mp3s */
 void audio_quit(void);
+void audio_virtual(FILE *log);                /* before audio_init; testing: no device, the next one does the mixing */
+void audio_virtual_advance(int ms, unsigned now);
 
 int  audio_music_play(int track, int loop);   /* 0 = ok */
 void audio_other_cd(int on);                  /* 1: the tracks are those of the music CD in ost/, if there is one */

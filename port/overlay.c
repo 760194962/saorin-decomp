@@ -254,7 +254,7 @@ static float axis(int v) {
 void ov_tick(void) {
     static float fx, fy;
     static uint32_t last;
-    uint32_t now = SDL_GetTicks(), dt = now - last;
+    uint32_t now = rc_ticks(), dt = now - last;
     if (dt < 8) return;
     last = now;
     if ((s_ax == 0 && s_ay == 0) || ov_is_open()) return;
@@ -437,5 +437,5 @@ void ov_draw(uint32_t *p) {
 int  ov_is_open(void) { return s_open || s_ask.on; }
 int  ov_cursor_active(void) { return s_pointer; }
 int  ov_scale_mode(void) { return s_scale; }
-void ov_notice(const char *m) { fprintf(stderr, "%s\n", m); snprintf(s_notice, sizeof s_notice, "%s", m); s_notice_until = SDL_GetTicks() + 4000; }
-int  ov_notice_active(void) { return s_notice[0] && (int32_t)(s_notice_until - SDL_GetTicks()) > 0; }
+void ov_notice(const char *m) { fprintf(stderr, "%s\n", m); snprintf(s_notice, sizeof s_notice, "%s", m); s_notice_until = rc_ticks() + 4000; }
+int  ov_notice_active(void) { return s_notice[0] && (int32_t)(s_notice_until - rc_ticks()) > 0; }
