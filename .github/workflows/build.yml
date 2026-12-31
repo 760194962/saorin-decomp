@@ -14,3 +14,22 @@ jobs:
         with: {name: saorin-nx, path: '*.nro'}
       - uses: actions/upload-artifact@v4
         with: {name: saorin-packer, path: saorin-packer.html}
+
+  pages:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: switch
+    runs-on: ubuntu-latest
+    permissions: {pages: write, id-token: write}
+    concurrency: {group: pages, cancel-in-progress: false}
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: saorin-packer, path: _site}
+      - run: mv _site/saorin-packer.html _site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: _site}
+      - id: deployment
+        uses: actions/deploy-pages@v4

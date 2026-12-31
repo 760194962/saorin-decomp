@@ -3,6 +3,8 @@
 《さおりんといっしょ!!》（Leaf，1996 Fan Disc）的还原与 Nintendo Switch 移植。先逐字节匹配反编译 `SAORIN.EXE`
 （主程序和小游戏），再把还原出的 C 源码移植过去；`LVNSX.EXE`（附赠的短篇，窗口标题的全名是「Leaf Visual Novel Series Vol.3x 「痕」－番外編－」）同样从反编译的源码移植。仓库里没有游戏文件和编译器。
 
+**Switch 版打包网页：<https://760194962.github.io/saorin-decomp/>**（要用你自己的游戏文件；文件只在本机处理，不上传）
+
 `SAORIN.EXE`：363,008 字节，SHA-1 `67ffe3db5bfa5a286c53f17fe598e191ca28e473`，1996-11-05，Visual C++ 4.1 的 **Debug 版**（`/Od`，增量链接）。
 
 | 部分 | 状态 |
@@ -38,9 +40,10 @@ sh tools/lvnsx.sh LVNSX.EXE        # 重新生成 lvnsx/（要没打过补丁的
 gcc -DLVNSX -O2 -w -fsigned-char -fwrapv -fno-strict-aliasing -Iport $(sdl2-config --cflags) \
   port/*.c lvnsx/exe.c -o build/lvnsx-exe $(sdl2-config --libs) -lm
 ```
-最省事的办法是 Actions 产物里的 **`saorin-packer`**：解开后用浏览器打开 `saorin-packer.html`，拖入游戏文件夹（或光盘镜像），
-就得到可以直接解压到 SD 卡的压缩包，两个程序都在里面，图标取自你自己的 exe。文件不上传，断网也能用。
-页面的源码是 `web/index.html`，`tools/packer.py` 把编译好的两个 NRO 放进去。
+最省事的办法是用浏览器打开[打包网页](https://760194962.github.io/saorin-decomp/)，拖入游戏文件夹（或光盘镜像），
+就得到可以直接解压到 SD 卡的压缩包，两个程序都在里面，图标取自你自己的 exe。文件不上传，网页打开之后断网也能用；
+Actions 产物里的 `saorin-packer` 是同一个网页的单文件版，可以存在电脑上。
+页面的源码是 `web/index.html`，`tools/packer.py` 把编译好的两个 NRO 放进去；推送到 `main` 后自动更新。
 
 自己编译：`make -f Makefile.switch`，再加 `PROGRAM=lvnsx` 做第二个（加 `LVNSX_FROM=exe` 则用翻译版），或直接用 GitHub Actions 的产物（两个都在里面）。
 
