@@ -293,7 +293,7 @@ int ov_event(const SDL_Event *e) {
 #ifndef LVNSX
     case SDL_CONTROLLERBUTTONDOWN: case SDL_CONTROLLERBUTTONUP: {
         int down = e->type == SDL_CONTROLLERBUTTONDOWN, b = e->cbutton.button, vk = ov_vk_of_button(b);
-        if (down && (b == SDL_CONTROLLER_BUTTON_START || b == SDL_CONTROLLER_BUTTON_BACK)) toggle_menu();
+        if (b == SDL_CONTROLLER_BUTTON_START) { if (down) toggle_menu(); }
         else if (b == POKE_BUTTON) { if (down && !ov_is_open()) rc_poke(); }
         else press(vk, down);
         return 1;

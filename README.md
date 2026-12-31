@@ -1,5 +1,7 @@
 # saorin-decomp
 
+中文 | [English](README.en.md)
+
 《さおりんといっしょ!!》（Leaf，1996 Fan Disc）的还原与 Nintendo Switch 移植。先逐字节匹配反编译 `SAORIN.EXE`
 （主程序和小游戏），再把还原出的 C 源码移植过去；`LVNSX.EXE`（附赠的短篇，窗口标题的全名是「Leaf Visual Novel Series Vol.3x 「痕」－番外編－」）同样从反编译的源码移植。仓库里没有游戏文件和编译器。
 
@@ -10,8 +12,8 @@
 | 部分 | 状态 |
 |---|---|
 | `SAORIN.EXE` 还原 | 356 个函数全部逐字节匹配 |
-| `SAORIN.EXE` 移植 | Linux 上片头、标题、各级菜单、说明书、生ハムレース、神经衰弱、音乐音效、存钱都跑通；奖励图没有测试；Switch 没上过真机 |
-| `LVNSX.EXE` 移植 | Linux 上片头、标题、对话、回想、设置、音乐音效都正常，剧本自动跑到制作名单并回到标题；Switch 没上过真机 |
+| `SAORIN.EXE` 移植 | Linux 上片头、标题、各级菜单、说明书、生ハムレース、神经衰弱、音乐音效、存钱都跑通；奖励图没有测试 |
+| `LVNSX.EXE` 移植 | Linux 上片头、标题、对话、回想、设置、音乐音效都正常，剧本自动跑到制作名单并回到标题 |
 | `LVNSX.EXE` 反编译 | 194 个函数全部逐字节匹配，见 `lvnsx/README.md` |
 
 ## 移植
@@ -34,7 +36,7 @@ python3 tools/port.py --lvnsx build/genx      # 还要 gcc，当预处理器用
 gcc -DLVNSX -DLVNSX_SRC -O2 -w -fsigned-char -fwrapv -fno-strict-aliasing -Iport -Ibuild/genx $(sdl2-config --cflags) \
   port/*.c build/genx/*.c -o build/lvnsx $(sdl2-config --libs) -lm
 ```
-逐条指令翻译的 `lvnsx/exe.c` 还留着作对照，等真机没问题后淘汰；两版逐帧比过，结果见 `lvnsx/README.md`：
+逐条指令翻译的 `lvnsx/exe.c` 还留着作对照；两版逐帧比过，结果见 `lvnsx/README.md`：
 ```
 sh tools/lvnsx.sh LVNSX.EXE        # 重新生成 lvnsx/（要没打过补丁的原版，pip install capstone pefile）
 gcc -DLVNSX -O2 -w -fsigned-char -fwrapv -fno-strict-aliasing -Iport $(sdl2-config --cflags) \
@@ -65,7 +67,7 @@ A 进入，B 退出，也可以点；图标取自游戏文件夹里的 exe。选
 | B | Backspace | 取消；赛跑里是减一注 |
 | Y | Y | 神经衰弱里敲对手（原版只能用鼠标点她，这个键是移植版加的） |
 | 触屏 | 鼠标 | 点击；原版没有自己的指针图案，所以 Switch 上不显示指针 |
-| ＋ 或 － | F1 | 原来窗口上的菜单：音效、音乐、字体、计分方式、重置持有金、奖励图、**结束小游戏**等，另有曲和效果音的音量（←→ 调节） |
+| ＋ | F1 | 原来窗口上的菜单：音效、音乐、字体、计分方式、重置持有金、奖励图、**结束小游戏**等，另有曲和效果音的音量（←→ 调节） |
 
 「痕」－番外編－（`port/lvnsx_menu.c`、`port/lvnsx_play.c`；＋ 里的「ボタンの設定」可以改键，方向键和 ＋ 除外）：
 
