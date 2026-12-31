@@ -1,0 +1,61 @@
+// The resources of SAORIN.EXE. The picture is in images.txt; tools/build.py makes the .ico file from it.
+#include <windows.h>
+
+LANGUAGE LANG_JAPANESE, SUBLANG_DEFAULT
+
+IDI_SAORIN ICON DISCARDABLE "icon.ico"
+
+// one menu for each of the three games
+101 MENU DISCARDABLE
+BEGIN
+    POPUP "さおりん"
+    BEGIN
+        MENUITEM "効果音",                              40004, CHECKED
+        MENUITEM "曲",                                  40005, CHECKED
+        MENUITEM SEPARATOR
+        MENUITEM "フォントを変更する",                  40006
+        MENUITEM "ウィンドウをデフォルトサイズに戻す",  40001
+        MENUITEM "終了する",                            40003
+    END
+END
+
+102 MENU DISCARDABLE
+BEGIN
+    POPUP "初音ちゃん"
+    BEGIN
+        MENUITEM "効果音",                              40004, CHECKED
+        MENUITEM "曲",                                  40005, CHECKED
+        MENUITEM "ポイント制",                          40007
+        MENUITEM SEPARATOR
+        MENUITEM "フォントを変更する",                  40006
+        MENUITEM "ウィンドウをデフォルトサイズに戻す",  40001
+        MENUITEM "ボーナスＣＧを見る",                  40009
+        MENUITEM "ゲームを終了する",                    40003
+    END
+END
+
+103 MENU DISCARDABLE
+BEGIN
+    POPUP "生ハム"
+    BEGIN
+        MENUITEM "効果音",                              40004, CHECKED
+        MENUITEM "曲",                                  40005, CHECKED
+        MENUITEM SEPARATOR
+        MENUITEM "フォントを変更する",                  40006
+        MENUITEM "ウィンドウをデフォルトサイズに戻す",  40001
+        MENUITEM "持ち金を初期化する",                  40002
+        MENUITEM "ボーナスＣＧを見る",                  40008
+        MENUITEM "ゲームを終了する",                    40003
+    END
+END
+
+200 DIALOG DISCARDABLE 0, 0, 122, 165
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "フォント選択"
+FONT 9, "ＭＳ Ｐゴシック"
+BEGIN
+    DEFPUSHBUTTON   "OK", IDOK, 64, 144, 50, 14
+    PUSHBUTTON      "ｷｬﾝｾﾙ", IDCANCEL, 7, 144, 50, 14
+    LISTBOX         1000, 7, 47, 108, 92, LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "　リストの中からフォントを選択してください。（ 選択後、表示が異常な場合は違うフォントを選択してください。）", -1, 7, 7, 108, 33
+END

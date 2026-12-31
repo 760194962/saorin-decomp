@@ -11,7 +11,7 @@
 
 | 部分 | 状态 |
 |---|---|
-| `SAORIN.EXE` 还原 | 356 个函数全部逐字节匹配 |
+| `SAORIN.EXE` 还原 | 356 个函数全部逐字节匹配，重新链接出的整个 exe 也与原版相同（`tools/build.py`） |
 | `SAORIN.EXE` 移植 | Linux 上片头、标题、各级菜单、说明书、生ハムレース、神经衰弱、音乐音效、存钱都跑通；奖励图没有测试 |
 | `LVNSX.EXE` 移植 | Linux 上片头、标题、对话、回想、设置、音乐音效都正常，剧本自动跑到制作名单并回到标题 |
 | `LVNSX.EXE` 反编译 | 194 个函数全部逐字节匹配，重新链接出的整个 exe 也与原版相同，见 `lvnsx/README.md` |
@@ -132,3 +132,20 @@ cmake 参数 `-G Ninja -DCMAKE_{C,CXX,ASM}_FLAGS=-m32 -DWIBO_ENABLE_LTO=OFF -DWI
 -DLIBCLANG_LIBRARY=<site-packages>/clang/native/libclang.so`；`WIBO_ENABLE_WINE_DLLS` 要保持 ON，否则 `cl.exe` 报缺 `MSVCRT40.dll`；
 `ld` 不认 `--image-base` 时，把 `CMakeLists.txt` 里的它改成 `-Wl,-Ttext-segment=0x70000000`。
 编译器：`git clone https://github.com/archaic-msvc/msvc410`。
+
+### 重新链接整个 exe
+
+```
+python tools/build.py --vc <MSVC410> --exe SAORIN.EXE            # 约 10 秒，输出 identical
+```
+`tools/build.py` 编译 `match/*.c` 和 `link/data.c`，用 `RC.EXE` 编 `link/app.rc`，再用 4.1 的 `LINK.EXE` 按原作的方式链接
+（增量链接、带调试信息），363,008 字节全部相同。
+
+- `link/data.c`：有初值的表和文字、没有初值的变量，按 exe 里的次序，每项标了地址；函数里的字符串取自 `match/`。
+  `// PIECE` 是原作一个源文件带来的一块：增量链接在每块后面留出五分之一的空位，所以各块的位置由它们的大小决定，脚本会检查。
+- `link/app.rc`、`link/images.txt`：三个菜单、选字体的对话框和图标。
+- 增量链接的布局：代码段开头是跳转表，每个源文件的代码后面留四分之一的空位；最后才是导入库和运行库。
+  `printf_arg`、`printf_int`、`printf_str`、`str_width` 在原版里没有跳转表项，所以是 `static`。
+- 运行时从原版读、因此**不能算已还原**的：每个字符串和变量放在哪个地址（链接器按原作的符号名排，名字不知道）；
+  跳转表的次序、导入表的次序和编号；两个时间（文件头的比调试信息的晚 26 分钟，即最后一次是增量链接）和 `.pdb` 的路径。
+- 多个文件共用的变量夹着运行库自己的，脚本只给游戏的那部分留出总长度，各自的地址照原版写。

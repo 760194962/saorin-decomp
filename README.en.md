@@ -16,7 +16,7 @@ Visual C++ 4.1 (`/Od`, incremental linking).
 
 | Part | Status |
 |---|---|
-| `SAORIN.EXE` decompilation | all 356 functions match byte for byte |
+| `SAORIN.EXE` decompilation | all 356 functions match byte for byte, and the whole exe linked from the sources is identical to the original (`tools/build.py`) |
 | `SAORIN.EXE` port | on Linux: opening, title, all menus, manual, the ham race (生ハムレース), the memory card game (神経衰弱), music, sound effects and saving the money all work; the bonus pictures are untested |
 | `LVNSX.EXE` port | on Linux: opening, title, dialogue, backlog, settings, music and sound effects work; the script was run automatically to the staff roll and back to the title |
 | `LVNSX.EXE` decompilation | all 194 functions match byte for byte, and the whole exe linked from the sources is identical to the original, see `lvnsx/README.md` (in Chinese) |
@@ -163,6 +163,29 @@ python tools/asm.py   --exe SAORIN.EXE --todo                    # functions not
 python tools/asm.py   --exe SAORIN.EXE 40A7F9                    # disassembly with names
 ```
 The compiler: `git clone https://github.com/archaic-msvc/msvc410`.
+
+### Linking the whole exe again
+
+```
+python tools/build.py --vc <MSVC410> --exe SAORIN.EXE            # about 10 seconds, prints "identical"
+```
+`tools/build.py` compiles `match/*.c` and `link/data.c`, builds `link/app.rc` with `RC.EXE`, and links with the `LINK.EXE`
+of 4.1 the way the makers did (incrementally, with debugging information). All 363,008 bytes are the same.
+
+- `link/data.c`: the tables and texts with a value and the variables without one, in the order of the exe, each with its
+  address; the strings written inside functions come from `match/`. A `// PIECE` is what one source file of the makers
+  brought along: incremental linking leaves a fifth of its size free behind each, so the sizes decide where the pieces
+  stand, and the script checks that.
+- `link/app.rc`, `link/images.txt`: the three menus, the font dialog and the icon.
+- The layout of an incremental link: a table of jumps at the start of the code, a quarter of its size free behind the code
+  of every source file, the import libraries and the C library last. `printf_arg`, `printf_int`, `printf_str` and
+  `str_width` have no jump in the original, so they are `static`.
+- Read from the original at build time, and so **not recovered**: the address of every string and variable (the linker
+  orders them by the makers' names, which are unknown); the order of the jumps and the order and numbers of the imports;
+  the two times (the header's is 26 minutes later than the debugging information's: the last link was an incremental one)
+  and the path of the `.pdb`.
+- The variables shared by several files lie among the C library's own; the script only reserves their total length and
+  writes each address as in the original.
 
 Linux also needs `objdump` and [wibo](https://github.com/decompals/wibo), with `WIBO=<path>` set; `order.py` and `merge.py` read their
 paths only from the environment variables `WIBO`, `MSVC410` and `SAORIN_EXE`. To build wibo (ddca376), install

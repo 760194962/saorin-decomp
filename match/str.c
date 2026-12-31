@@ -2,10 +2,10 @@
 
 extern int pad0, pad1, pad2, pad3, pad4, pad5, pad6, pad7, pad8, pad9, pad10;     // moves the symbols that follow in the compiler's memory
 
-int printf_arg(int a1, int a2);
-int printf_int(int a1, int a2, int a3, int a4);
-int printf_str(int a1, int a2, int a3, int a4);
-int str_width(int a1);
+static int printf_arg(int a1, int a2);
+static int printf_int(int a1, int a2, int a3, int a4);
+static int printf_str(int a1, int a2, int a3, int a4);
+static int str_width(int a1);
 
 extern int g_kana_mode;
 extern short g_kana_hiragana[];
@@ -78,7 +78,7 @@ int str_printf(int a1, int a2, int a3)
 }
 
 // FUNCTION 0x41FA0B
-int printf_arg(int a1, int a2)
+static int printf_arg(int a1, int a2)
 {
     int p;
     int b;
@@ -148,7 +148,7 @@ int printf_arg(int a1, int a2)
 }
 
 // FUNCTION 0x41FBFF
-int printf_str(int a1, int a2, int a3, int a4)
+static int printf_str(int a1, int a2, int a3, int a4)
 {
     int c;
     int p;
@@ -209,7 +209,7 @@ int printf_str(int a1, int a2, int a3, int a4)
 }
 
 // FUNCTION 0x41FDFF
-int str_width(int a1)
+static int str_width(int a1)
 {
     int p;
     int a;
@@ -238,7 +238,7 @@ int str_width(int a1)
 }
 
 // FUNCTION 0x41FE91
-int printf_int(int a1, int a2, int a3, int a4)
+static int printf_int(int a1, int a2, int a3, int a4)
 {
     int p;
     int a;
