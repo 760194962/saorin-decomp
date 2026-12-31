@@ -10,7 +10,7 @@
 | `SAORIN.EXE` 还原 | 356 个函数全部逐字节匹配 |
 | `SAORIN.EXE` 移植 | Linux 上片头、标题、各级菜单、说明书、生ハムレース、神经衰弱、音乐音效、存钱都跑通；奖励图没有测试；Switch 没上过真机 |
 | `LVNSX.EXE` 移植 | Linux 上片头、标题、对话、回想、设置、音乐音效都正常，剧本自动跑到制作名单并回到标题；Switch 没上过真机 |
-| `LVNSX.EXE` 反编译 | 进行中：194 个函数都已写出，193 个已匹配，见 `lvnsx/README.md` |
+| `LVNSX.EXE` 反编译 | 194 个函数全部逐字节匹配，见 `lvnsx/README.md` |
 
 ## 移植
 
@@ -32,7 +32,7 @@ python3 tools/port.py --lvnsx build/genx      # 还要 gcc，当预处理器用
 gcc -DLVNSX -DLVNSX_SRC -O2 -w -fsigned-char -fwrapv -fno-strict-aliasing -Iport -Ibuild/genx $(sdl2-config --cflags) \
   port/*.c build/genx/*.c -o build/lvnsx $(sdl2-config --libs) -lm
 ```
-还有 1 个函数（`save_read`）没和原版逐字节对上，所以留着逐条指令翻译的 `lvnsx/exe.c` 作对照；两版逐帧比过，结果见 `lvnsx/README.md`：
+逐条指令翻译的 `lvnsx/exe.c` 还留着作对照，等真机没问题后淘汰；两版逐帧比过，结果见 `lvnsx/README.md`：
 ```
 sh tools/lvnsx.sh LVNSX.EXE        # 重新生成 lvnsx/（要没打过补丁的原版，pip install capstone pefile）
 gcc -DLVNSX -O2 -w -fsigned-char -fwrapv -fno-strict-aliasing -Iport $(sdl2-config --cflags) \

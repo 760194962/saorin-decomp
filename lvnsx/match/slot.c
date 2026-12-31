@@ -52,6 +52,7 @@ void view_load(BYTE no)
 
 /* Loads save file `slot` into both kept states.  flags[106..112] of a file are the time it was written;
  * flags[114] must be 0. */
+extern int ctx_save_read_0,ctx_save_read_1,ctx_save_read_2,ctx_save_read_3,ctx_save_read_4;
 // FUNCTION 0x4048D0
 short save_read(short slot)
 {
@@ -72,6 +73,12 @@ short save_read(short slot)
     g_state.a176 = 0;
     g_state.cd_no = 0xFF;
     if (size == 4206) {
+        /* Never true, and leaves no code; but without a second test here the compiler still knows that ok is 0
+         * and shares its register with i.  To Heart has this test, with this body, in place of the outer one. */
+        if (size != 4206) {
+            handle_free(&h);
+            return 0;
+        }
         if (save_decode(p) && ((State *)p)->flags[114] == 0) {
             for (i = 0; i < 4206u; i++) {
                 g_save_a[i] = *(p + i);
