@@ -61,7 +61,7 @@
 2. 移植（`port/`、`tools/port.py`）：等用户上真机的结果。`SAORIN.EXE` 没有测过奖励图，也没有从头打到通关；
    `LVNSX.EXE` 剧本自动跑到过制作名单，事件图（`V*.LFG`）没有看过。
 
-3. `LVNSX.EXE` 的反编译（`lvnsx/match/`、`lvnsx/tools/`，做法见 `lvnsx/README.md`）：194 个函数已全部匹配，改动后要保持。
+3. `LVNSX.EXE` 的反编译（`lvnsx/match/`、`lvnsx/tools/`，做法见 `lvnsx/README.md`）：194 个函数已全部匹配，`lvnsx/tools/build.py` 链接出的整个 exe 也和原版相同；改动后两样都要保持。
    还可以做：整理命名；真机没问题后淘汰 `lvnsx/exe.c`。`tools/lvnsx.sh` 只重写 `lvnsx/exe.c`、`imports.h`、`program.h`。
 
 每次提交前跑一次不带文件参数的 `match.py`，匹配数不能减少，并更新 README 的进度表。

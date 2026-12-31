@@ -1,0 +1,53 @@
+// The resources of LVNSX.EXE. The pictures are in images.txt; tools/build.py makes the .ico and .cur files from it.
+#include <windows.h>
+
+LANGUAGE LANG_JAPANESE, SUBLANG_DEFAULT
+
+MAX_MENU MENU DISCARDABLE
+BEGIN
+    POPUP "画面サイズ(&S)"
+    BEGIN
+        MENUITEM "Full Screen",     40000
+        MENUITEM "320x200",         40001
+        MENUITEM "480x300",         40002
+        MENUITEM "640x400",         40003
+        MENUITEM "800x500",         40004
+        MENUITEM "960x600",         40005
+        MENUITEM "1024x640",        40006
+        MENUITEM "1280x800",        40007
+        MENUITEM "1600x1000",       40008
+    END
+    MENUITEM "環境設定(&C)",        40020
+    MENUITEM "終了(&Q)",            40050
+END
+
+// left by the makers: nothing loads it
+DEBUG_MENU MENU DISCARDABLE
+BEGIN
+    POPUP "表示"
+    BEGIN
+        MENUITEM "F_TMP",           40110
+        MENUITEM "F_MAIN",          40111
+        MENUITEM "F_SCN",           40112
+        MENUITEM "F_VIS",           40113
+        MENUITEM "F_HVIS",          40114
+        MENUITEM "F_HINT",          40115
+        MENUITEM "F_CHR",           40116
+        MENUITEM "FLAGS",           40117
+    END
+END
+
+MAX_ICON   ICON   DISCARDABLE "icon.ico"
+MAX_CURSOR CURSOR DISCARDABLE "cursor.cur"
+
+MAX_DIALOG DIALOG DISCARDABLE 18, 18, 147, 64
+STYLE WS_CAPTION
+CAPTION "環境設定"
+FONT 9, "ＭＳ Ｐゴシック"
+BEGIN
+    DEFPUSHBUTTON   "OK", IDOK, 91, 9, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 91, 27, 50, 14
+    CONTROL         "音楽演奏", 1003, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 9, 10, 80, 10
+    CONTROL         "ＰＣＭ演奏", 1002, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 9, 27, 80, 10
+    CONTROL         "マウス移動", 1005, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 9, 44, 80, 10
+END

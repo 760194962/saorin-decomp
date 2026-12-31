@@ -8,6 +8,7 @@
 | 编译器 | Visual C++ 4.1（链接器 3.10），选项 `/O2 /Gy`；运行库用 4.1 的 `LIBC.LIB` 确认了 39 个函数，从 `0x410C80` 开始 |
 | 游戏代码 | `0x401000`–`0x410C80`，约 195 个函数（边界自动识别），64,640 字节 |
 | 已匹配 | 194 个，63,288 字节，全部 |
+| 整个 exe | `tools/build.py` 用 4.1 的 `LINK.EXE` 重新链接，95,744 字节全部相同（SHA-1 一致），见下 |
 | 还没开始 | 没有。`asm.py --todo` 里剩下的几项是跳转表和已写函数的后半段 |
 
 引擎和《痕》本篇（`KIZUATO.EXE`，1996-07-18）最接近：按指令片段估计约 80% 的代码相同，和《雫》约 50%。
@@ -17,11 +18,24 @@
 pip install capstone pefile
 python lvnsx/tools/match.py  --vc <MSVC410> --exe LVNSX.EXE                 # 全部重新编译并比较
 python lvnsx/tools/match.py  --vc <MSVC410> --exe LVNSX.EXE -d 函数 lvnsx/match/x.c   # 看某个函数的差异
+python lvnsx/tools/build.py  --vc <MSVC410> --exe LVNSX.EXE                 # 重新链接整个 exe 并比较
 python lvnsx/tools/asm.py    --exe LVNSX.EXE --todo                        # 还没写的函数
 python lvnsx/tools/asm.py    --exe LVNSX.EXE 40A340                        # 带名字的反汇编
 python lvnsx/tools/vary.py   --vc <MSVC410> --exe LVNSX.EXE --ctx 40 lvnsx/match/x.c 函数   # 试不同个数的占位声明
 python lvnsx/tools/symbols.py                                              # 把 // SYMBOL 行收进 symbols/*.csv
 ```
+
+## 重新链接整个 exe
+
+`tools/build.py` 编译 `match/*.c`、`data.c`，用 `RC.EXE` 编 `app.rc`，再用 4.1 的 `LINK.EXE` 和它自带的库链接，约 10 秒。
+
+- `data.c`：代码用到的全部变量和表，按 exe 里的次序；函数里的字符串取自 `match/`。`t_…` 是没有代码引用的，多半是引擎从《痕》本篇带来的。
+- `app.rc`、`images.txt`：菜单、对话框、图标和指针。小图标每行遮罩后面的 2 个字节是当年制作工具留下的，不显示，照抄。
+- 运行时从原版读、因此**不能算已还原**的：字符串和各文件自己的变量放在哪个地址；编译时间；导入表的次序和 USER32、GDI32 的编号。
+  编号和本机 4.1、4.2、5.0、6.0 的库都不同，推测原作用的是函数更多的库（日文版），没有证实。
+- 函数在 exe 里的次序用 `/ORDER` 按 `// FUNCTION` 的地址排：`match/` 的分文件方式和原作不同。
+- `.reloc` 段头里的长度比实际内容多 44 字节。链接器把没人调用的函数丢掉之前，先给其中每处地址引用算 2 字节（试过）；
+  所以原作还有没用到的函数，共 22 处引用。内容找不回来，`build.py` 里放了一个引用数相同的占位函数。
 
 ## 接着做要知道的
 

@@ -19,7 +19,7 @@ Visual C++ 4.1 (`/Od`, incremental linking).
 | `SAORIN.EXE` decompilation | all 356 functions match byte for byte |
 | `SAORIN.EXE` port | on Linux: opening, title, all menus, manual, the ham race (生ハムレース), the memory card game (神経衰弱), music, sound effects and saving the money all work; the bonus pictures are untested |
 | `LVNSX.EXE` port | on Linux: opening, title, dialogue, backlog, settings, music and sound effects work; the script was run automatically to the staff roll and back to the title |
-| `LVNSX.EXE` decompilation | all 194 functions match byte for byte, see `lvnsx/README.md` (in Chinese) |
+| `LVNSX.EXE` decompilation | all 194 functions match byte for byte, and the whole exe linked from the sources is identical to the original, see `lvnsx/README.md` (in Chinese) |
 
 ## The port
 
