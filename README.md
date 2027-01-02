@@ -47,6 +47,15 @@ gcc -DLVNSX -O2 -w -fsigned-char -fwrapv -fno-strict-aliasing -Iport $(sdl2-conf
 Actions 产物里的 `saorin-packer` 是同一个网页的单文件版，可以存在电脑上。
 页面的源码是 `web/index.html`，`tools/packer.py` 把编译好的两个 NRO 放进去；推送到 `main` 后自动更新。
 
+不开浏览器窗口、在电脑上用同一个网页生成 SD 卡上的文件夹（要装有 Chrome 或 Edge 和 Node.js）：
+
+```
+node tools/pack_local.js dist/saorin-packer.html <游戏文件夹> dist [--ost <原声 CD 的文件夹>]
+```
+
+结果在 `dist/switch/saorin-nx/`，整个拷到 SD 卡的 `switch/` 下即可。游戏文件夹里 `.EXE` 旁边有同名的 `.org`（`_inmm` 补丁留下的原版）时用原版；
+游戏自己的 `.INI`（存档）不放进去。`dist/` 不进仓库，单文件版网页也放在这里。
+
 自己编译：`make -f Makefile.switch`，再加 `PROGRAM=lvnsx` 做第二个（加 `LVNSX_FROM=exe` 则用翻译版），或直接用 GitHub Actions 的产物（两个都在里面）。
 
 全部放进 `sdmc:/switch/saorin-nx/`：`saorin-nx.nro`、`lvnsx-nx.nro`、`SAORIN.EXE`、`LVNSX.EXE`（打过 `_inmm.dll` 音乐补丁的也能用）、全部 `.PAK`。

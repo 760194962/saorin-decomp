@@ -58,6 +58,17 @@ uploaded, and once loaded the page works offline. The `saorin-packer` artifact i
 you can keep. Its source is `web/index.html`; `tools/packer.py` puts the two built NROs into it, and every push to `main`
 updates the page.
 
+To make the folder for the SD card on a computer with the same page, without opening a browser window (needs Chrome or Edge,
+and Node.js):
+
+```
+node tools/pack_local.js dist/saorin-packer.html <game folder> dist [--ost <folder of the soundtrack CD>]
+```
+
+The result is `dist/switch/saorin-nx/`; copy it into `switch/` on the SD card. Where the game folder has a `.org` beside an
+`.EXE` (the original the `_inmm` patch leaves behind), the original is used, and the games' own `.INI` files (their saves) are
+left out. `dist/` is not part of the repository; the single-file page is kept there too.
+
 To build it yourself: `make -f Makefile.switch`, then again with `PROGRAM=lvnsx` for the second program (add
 `LVNSX_FROM=exe` for the translated version). The GitHub Actions artifacts contain both.
 
