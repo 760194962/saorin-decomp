@@ -152,9 +152,13 @@ static int icon_load(const char *path, uint32_t *out) {
     return ok;
 }
 
-/* ---- the picture ---- */
-enum { CW = 200, CH = 200, CY = 100, NAME_Y = CY + CH + 24, HINT_Y = 420, HINT_X = 210 };
-static const int k_x[2] = { 90, 350 };
+/* ---- the picture ----
+ * As in the other packs (vn-port-design): black, each program its icon in whole multiples with its name under
+ * it, the pair in the middle of the screen.  The chosen one is as it is, with a thin white frame; the other is
+ * darker.  Nothing else is written.  The name is four dots high for each multiple of the icon (5 times: 20),
+ * and begins 12 dots under it. */
+enum { TIMES = ICON / 32, FONT = TIMES * 4, IY = (SCR_H - ICON - 12 - FONT) / 2, NAME_Y = IY + ICON + 12, GAP = 100, DIM = 115 };     /* DIM of 256: 45% */
+static const int k_x[2] = { (640 - 2 * ICON - GAP) / 2, (640 - 2 * ICON - GAP) / 2 + ICON + GAP };
 static const char *const k_name[2] = { "さおりんといっしょ!!", "「痕」－番外編－" };
 static uint32_t s_icon[2][ICON * ICON];
 static int s_has[2];
@@ -165,37 +169,40 @@ static void box(uint32_t *p, int x, int y, int w, int h, uint32_t c) {
 static void text(uint32_t *p, int x, int y, uint32_t c, const char *utf8, int centre) {
     char s[96];
     wa_text_from_utf8(s, sizeof s, utf8);
-    if (centre) x -= (int)strlen(s) * 5;     /* 10 for each byte: half a cell */
+    if (centre) x -= (int)strlen(s) * FONT / 4;     /* half a cell for each byte, and half of that */
     /* a cell each; the brackets against the letters they hold, wherever the font puts them in their cell */
-    for (const unsigned char *q = (const unsigned char *)s; *q; x += q[0] >= 0x80 ? 20 : 10, q += q[0] >= 0x80 ? 2 : 1) {
+    for (const unsigned char *q = (const unsigned char *)s; *q; x += q[0] >= 0x80 ? FONT : FONT / 2, q += q[0] >= 0x80 ? 2 : 1) {
         char one[3] = { (char)q[0], q[0] >= 0x80 ? (char)q[1] : 0, 0 };
         unsigned code = q[0] >= 0x80 ? (unsigned)q[0] << 8 | q[1] : q[0];
         WaGlyph g;
         int dx = 0;
-        if ((code == 0x8175 || code == 0x8176) && wa_font_glyph((uint16_t)code, 20, &g) == 0)
-            dx = code == 0x8175 ? 19 - g.ox - g.w : 1 - g.ox;
-        wa_text_draw(p, 640, SCR_H, x + dx, y, one, 1, 20, 20, c, 0xff000000u);
+        if ((code == 0x8175 || code == 0x8176) && wa_font_glyph((uint16_t)code, FONT, &g) == 0)
+            dx = code == 0x8175 ? FONT - 1 - g.ox - g.w : 1 - g.ox;
+        wa_text_draw(p, 640, SCR_H, x + dx, y, one, 1, FONT, FONT, c, 0xff000000u);
     }
 }
+static uint32_t dim(uint32_t c) {
+    return 0xff000000u | ((c >> 16 & 255) * DIM >> 8) << 16 | ((c >> 8 & 255) * DIM >> 8) << 8 | ((c & 255) * DIM >> 8);
+}
 static void draw(uint32_t *p, int sel) {
-    for (int y = 0; y < SCR_H; y++) box(p, 0, y, 640, 1, 0xff000000u | (uint32_t)(0x14 + y / 40) << 16 | (uint32_t)(0x16 + y / 40) << 8 | (uint32_t)(0x20 + y / 24));
+    box(p, 0, 0, 640, SCR_H, 0xff000000u);
     for (int i = 0; i < 2; i++) {
         int on = i == sel, x = k_x[i];
-        if (on) box(p, x - 4, CY - 4, CW + 8, CH + 8, 0xffffe060u);
-        box(p, x, CY, CW, CH, on ? 0xff48506cu : 0xff262a38u);
+        if (on) {       /* one dot wide, four away from the icon */
+            box(p, x - 5, IY - 5, ICON + 10, 1, 0xffffffffu); box(p, x - 5, IY + ICON + 4, ICON + 10, 1, 0xffffffffu);
+            box(p, x - 5, IY - 5, 1, ICON + 10, 0xffffffffu); box(p, x + ICON + 4, IY - 5, 1, ICON + 10, 0xffffffffu);
+        }
         if (s_has[i])
             for (int b = 0; b < ICON; b++)
                 for (int a = 0; a < ICON; a++) {
                     uint32_t c = s_icon[i][b * ICON + a];
-                    if (c) p[(CY + 20 + b) * 640 + x + 20 + a] = on ? c : 0xff000000u | ((c >> 1) & 0x7f7f7fu);
+                    if (c) p[(IY + b) * 640 + x + a] = on ? c : dim(c);
                 }
-        text(p, x + CW / 2, NAME_Y, on ? 0xffffe060u : 0xffa0a0a0u, k_name[i], 1);
+        text(p, x + ICON / 2, NAME_Y, on ? 0xffffffffu : dim(0xffffffffu), k_name[i], 1);
     }
-    text(p, HINT_X, HINT_Y, 0xffd0d0d0u, "Ａ　決定", 0);
-    text(p, HINT_X + 140, HINT_Y, 0xffd0d0d0u, "Ｂ　終了", 0);
 }
 static int card_at(int x, int y) {
-    for (int i = 0; i < 2; i++) if (x >= k_x[i] - 4 && x < k_x[i] + CW + 4 && y >= CY - 4 && y < NAME_Y + 30) return i;
+    for (int i = 0; i < 2; i++) if (x >= k_x[i] - 5 && x < k_x[i] + ICON + 5 && y >= IY - 5 && y < NAME_Y + FONT + 8) return i;
     return -1;
 }
 
@@ -253,7 +260,6 @@ int launcher(const char *self, const char *dir, const char *save) {
                 int x, y, c, down = e.type == SDL_MOUSEBUTTONDOWN;
                 if (down) rc_mouse_at(e.button.x, e.button.y, &x, &y); else rc_mouse_at(e.motion.x, e.motion.y, &x, &y);
                 if ((c = card_at(x, y)) >= 0) { sel = c; if (down) key = 3; }
-                else if (down && y >= HINT_Y - 12 && y < HINT_Y + 32 && x >= HINT_X + 120 && x < HINT_X + 240) key = 4;
                 break;
             }
             default: break;
