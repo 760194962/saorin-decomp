@@ -15,6 +15,7 @@ __pycache__/
 MSVC*/
 wibo/
 build/
+dist/
 build-switch/
 *.elf
 *.nacp
