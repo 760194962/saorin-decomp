@@ -39,6 +39,11 @@ void play_toggle_skip(void);
 int  play_stop_skip(void);             /* 1: it was on */
 int  play_b_cancels(void);
 void play_log(void);
+int  play_in_log(void);                /* the messages read before are on the screen */
+
+/* lvnsx_save.c */
+int  lv_copy(int from, int to);        /* 1: done */
+int  lv_delete(int slot);
 
 /* overlay.c */
 void ov_hold(int vk, int down);        /* a key for the program, or the mouse button when the stick is the pointer */

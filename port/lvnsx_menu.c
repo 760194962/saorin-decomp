@@ -1,7 +1,10 @@
 /* The settings, the buttons and the saved games of LVNSX.EXE's port, drawn over the darkened picture with the
  * program's own font (KNJ_ALL.KNJ) in the colours of its menus: white for the chosen entry, grey for the rest.
  * Order and wording are those of the ports of WHITE ALBUM and To Heart; 見た文章は速く is what Kizuato's dialog says.
- * The font has no per cent sign and no slash (k_own has them) and no small letters: the English is in capitals.
+ * The font has no per cent sign and no slash (k_own has them) and no small letters: the English
+ * is in capitals.  The questions are worded and laid out as the program asks its own (ask_yesno, 0x40ed90), and the
+ * lists of saved games as Kizuato, whose program this is, lays out its own (slot_menu 0x40b0a0, slot_draw, in lvns2-decomp):
+ * this program has no such screen, but its font holds every character of it.
  * What the player chose is in <save>/lvnsx.cfg. */
 #ifdef LVNSX
 #include "recomp_rt.h"
@@ -107,11 +110,11 @@ static const struct { const char *chars; int first; } k_runs[] = {      /* chara
     { "()？！", 204 }, { "?", 206 }, { "-", 209 }, { "ー", 210 }, { "。、", 212 }, { ".,", 214 }, { "・", 216 },
 };
 static const char k_kanji[] =
-    "設定音量効果自動送待時間秒見文章速画面拡大整数倍言語日本保存読込初期戻決消履歴押早切替左十字操作変更今場失上書年月分";
+    "設定音量効果自動送待時間秒見文章速画面拡大整数倍言語日本保存読込初期戻決消履歴押早切替左十字操作変更今場失上書年月分管削除先終理了選択下";     /* 了 stands after the kana in the font, not among the kanji */
 static const short k_kanji_no[] = {
     1319, 1581, 354, 2164, 788, 369, 1002, 1669, 1400, 1445, 995, 491, 1846, 734, 1901, 1166, 1418, 387, 2038, 424, 1458, 1280, 1261, 1753,
     750, 779, 1709, 1992, 1926, 1428, 1686, 857, 1116, 520, 2050, 705, 1156, 2133, 2190, 336, 1386, 1314, 1449, 873, 1085, 991, 1385, 913,
-    1917, 810, 860, 1185, 1012, 1179, 1122, 1722, 710, 1894 };
+    1917, 810, 860, 1185, 1012, 1179, 1122, 1722, 710, 1894, 483, 914, 1129, 1326, 1072, 2134, 221, 1350, 1464, 355 };
 static int next_char(const char **s) {
     const unsigned char *p = (const unsigned char *)*s;
     int c = *p++, more = c >= 0xf0 ? 3 : c >= 0xe0 ? 2 : c >= 0xc0 ? 1 : 0;
@@ -124,6 +127,8 @@ static int glyph(int ch) {
     const char *p; int n;
     if (ch == '%') return G_PERCENT;
     if (ch == '/' || ch == 0xff0f) return G_SLASH;
+    if (ch >= 0xff10 && ch <= 0xff19) return 27 + ch - 0xff10;     /* a digit in a whole cell, as the program writes numbers */
+    if (ch == 0x3000) return G_NONE;
     if (ch == '>') return G_ARROW;
     if (ch == '<') return G_BACK;
     for (size_t i = 0; i < sizeof k_runs / sizeof *k_runs; i++)
@@ -169,25 +174,30 @@ static int text(uint32_t *p, int x, int y, uint32_t colour, const char *s) {
 }
 
 /* ---- the pages ---- */
-enum { PAGE_NONE, PAGE_SET, PAGE_PAD, PAGE_SAVE, PAGE_LOAD, PAGE_ASK };
+enum { PAGE_NONE, PAGE_SET, PAGE_PAD, PAGE_SAVE, PAGE_LOAD, PAGE_ASK, PAGE_MANAGE, PAGE_COPY };
+enum { ASK_SAVE, ASK_LOAD, ASK_COPY, ASK_DELETE };
+enum { VK_MANAGE = 0x100 };
+enum { SLOT_X0 = 64, SLOT_X1 = 575, SLOT_Y = 40, SLOT_H = 120 };      /* Kizuato's three slots */
+enum { ASK_X = 224, ASK_Y = 128 };  /* where the program puts its questions; the answers are two letters further in */         /* the button of the message log, in a list of saved games */
 enum { I_BGM, I_SE, I_AUTO, I_AUTO_MS, I_SKIP, I_SEEN, I_SCALE, I_LANG, I_SAVE, I_LOAD, I_PAD, I_RESET, I_BACK, I_COUNT };
 enum { P_STICK = ACT_COUNT, P_TOUCH, P_RESET, P_BACK, P_COUNT };
 static int s_page, s_sel, s_capture, s_slot;
-static int s_ask_page;              /* the question is about saving over a slot, or loading one */
+static int s_list;                  /* the list the question or the copying began in: PAGE_SAVE or PAGE_LOAD */
+static int s_ask, s_to;             /* what the question is about; the slot a copy goes to */
 static char s_status[96];
 static const char *tr(const char *ja, const char *en) { return cfg.lang ? en : ja; }
 static void status(const char *ja, const char *en) { snprintf(s_status, sizeof s_status, "%s", tr(ja, en)); }
 
 static const char *const k_set[2][I_COUNT] = {
     { "BGMの音量", "効果音の音量", "自動送り", "自動送りの待ち時間", "スキップする文章", "見た文章は速く", "画面の拡大", "言語",
-      "保存", "読み込み", "ボタンの設定", "初期設定に戻す", "戻る" },
+      "セーブ", "ロード", "ボタンの設定", "初期設定に戻す", "戻る" },
     { "BGM VOLUME", "SE VOLUME", "AUTO READ", "AUTO SPEED", "SKIP", "SEEN TEXT", "SCREEN", "LANGUAGE",
       "SAVE", "LOAD", "CONTROLS", "RESET TO DEFAULTS", "BACK" }
 };
 static const char *const k_pad[2][P_COUNT] = {
-    { "決定", "キャンセル／文字を消す", "ゲームメニュー", "メッセージ履歴", "自動送り", "押している間早送り", "スキップ切り替え",
+    { "決定", "キャンセル／文字を消す", "ゲームメニュー", "履歴／しおり管理", "自動送り", "押している間早送り", "スキップ切り替え",
       "左スティック", "タッチ操作", "初期設定に戻す", "戻る" },
-    { "OK", "CANCEL / HIDE TEXT", "GAME MENU", "MESSAGE HISTORY", "AUTO READ", "HOLD TO SKIP", "SKIP ON / OFF",
+    { "OK", "CANCEL / HIDE TEXT", "GAME MENU", "LOG / SAVE MANAGEMENT", "AUTO READ", "HOLD TO SKIP", "SKIP ON / OFF",
       "LEFT STICK", "TOUCH SCREEN", "RESET TO DEFAULTS", "BACK" }
 };
 static const char *pad_name(int b) {
@@ -201,12 +211,13 @@ static const char *pad_name(int b) {
     }
     return "";
 }
-static int rows(void) { return s_page == PAGE_SET ? I_COUNT : s_page == PAGE_PAD ? P_COUNT : s_page == PAGE_ASK ? 2 : LV_SLOTS + 1; }
+static int rows(void) { return s_page == PAGE_SET ? I_COUNT : s_page == PAGE_PAD ? P_COUNT : s_page == PAGE_ASK ? 2 : s_page == PAGE_MANAGE ? 3 : LV_SLOTS; }
 static int row_y(int i) {
     switch (s_page) {
     case PAGE_SET: return 42 + i * 26 + (i >= I_SAVE) * 7 + (i >= I_RESET) * 7;
     case PAGE_PAD: return 44 + i * 29 + (i >= P_STICK) * 9 + (i >= P_RESET) * 9;
-    case PAGE_ASK: return 190 + i * 34;
+    case PAGE_ASK: return ASK_Y + 68 + i * 34;
+    case PAGE_MANAGE: return 150 + i * 34;
     }
     return 46 + i * 31;
 }
@@ -238,12 +249,37 @@ static void change(int by, int round) {     /* the chosen value: left, right, or
     if (v == &cfg.scale) rc_apply_video();
     save();
 }
+static void ask(int what) { s_ask = what; go(PAGE_ASK, 1); }    /* every question begins on no */
+static void asked_back(void) {      /* no, or the button that takes back */
+    if (s_ask == ASK_COPY) go(PAGE_COPY, s_to - 1);
+    else if (s_ask == ASK_DELETE) go(PAGE_MANAGE, 1);
+    else go(s_list, s_slot - 1);
+}
 static void do_slot(void) {
-    if (s_ask_page == PAGE_SAVE) {
-        int ok = lv_save(s_slot);
+    int ok;
+    switch (s_ask) {
+    case ASK_SAVE:
+        ok = lv_save(s_slot);
         go(PAGE_SAVE, s_slot - 1);
-        if (ok) status("保存しました", "SAVED"); else status("保存できません", "CANNOT SAVE");
-    } else { mn_close(); lv_load(s_slot); }
+        if (ok) status("セーブ終了しました", "SAVED"); else status("セーブできません", "CANNOT SAVE");
+        break;
+    case ASK_LOAD: mn_close(); lv_load(s_slot); break;
+    case ASK_COPY:
+        ok = lv_copy(s_slot, s_to);
+        go(s_list, s_to - 1);
+        if (ok) status("コピーしました", "COPIED"); else status("コピーできません", "CANNOT COPY");
+        break;
+    case ASK_DELETE:
+        ok = lv_delete(s_slot);
+        go(s_list, s_slot - 1);
+        if (ok) status("削除しました", "DELETED"); else status("削除できません", "CANNOT DELETE");
+        break;
+    }
+}
+static void manage(void) {          /* a slot that holds a game: copy it, remove it */
+    if ((s_page != PAGE_SAVE && s_page != PAGE_LOAD) || s_sel >= LV_SLOTS || !lv_slot(s_sel + 1, NULL, 0)) return;
+    s_list = s_page; s_slot = s_sel + 1;
+    go(PAGE_MANAGE, 0);
 }
 static void choose(void) {
     char when[40];
@@ -251,10 +287,10 @@ static void choose(void) {
     if (s_page == PAGE_SET)
         switch (s_sel) {
         case I_SAVE:
-            if (lv_can_save()) go(PAGE_SAVE, 0); else status("今は保存できません", "CANNOT SAVE NOW");
+            if (lv_can_save()) go(PAGE_SAVE, 0); else status("今はセーブできません", "CANNOT SAVE NOW");
             break;
         case I_LOAD:
-            if (lv_can_load()) go(PAGE_LOAD, 0); else status("今は読み込めません", "CANNOT LOAD NOW");
+            if (lv_can_load()) go(PAGE_LOAD, 0); else status("今はロードできません", "CANNOT LOAD NOW");
             break;
         case I_PAD: go(PAGE_PAD, 0); break;
         case I_RESET: defaults_values(); apply(); rc_apply_video(); save(); status("初期設定に戻しました", "RESET"); break;
@@ -267,19 +303,29 @@ static void choose(void) {
         else if (s_sel == P_BACK) go(PAGE_SET, I_PAD);
         else change(1, 1);
     } else if (s_page == PAGE_ASK) {
-        if (s_sel == 0) do_slot(); else go(s_ask_page, s_slot - 1);
-    } else if (s_sel == LV_SLOTS) go(PAGE_SET, s_page == PAGE_SAVE ? I_SAVE : I_LOAD);
-    else {
+        if (s_sel == 0) do_slot(); else asked_back();
+    } else if (s_page == PAGE_MANAGE) {
+        if (s_sel == 0) go(PAGE_COPY, s_slot - 1);
+        else if (s_sel == 1) ask(ASK_DELETE);
+        else go(s_list, s_slot - 1);
+    } else if (s_page == PAGE_COPY) {
+        if (s_sel + 1 != s_slot) {
+            s_to = s_sel + 1;
+            if (lv_slot(s_to, when, sizeof when)) ask(ASK_COPY); else { s_ask = ASK_COPY; do_slot(); }
+        }
+    } else {
         int used = lv_slot(s_sel + 1, when, sizeof when);
         if (s_page == PAGE_LOAD && !used) return;
-        s_slot = s_sel + 1; s_ask_page = s_page;
-        if (s_page == PAGE_SAVE ? used : lv_playing()) go(PAGE_ASK, 0); else do_slot();
+        s_slot = s_sel + 1; s_list = s_page; s_ask = s_page == PAGE_SAVE ? ASK_SAVE : ASK_LOAD;
+        if (s_page == PAGE_SAVE ? used : lv_playing()) ask(s_ask); else do_slot();
     }
 }
 static void back(void) {
     if (s_page == PAGE_PAD) go(PAGE_SET, I_PAD);
     else if (s_page == PAGE_SAVE || s_page == PAGE_LOAD) go(PAGE_SET, s_page == PAGE_SAVE ? I_SAVE : I_LOAD);
-    else if (s_page == PAGE_ASK) go(s_ask_page, s_slot - 1);
+    else if (s_page == PAGE_ASK) asked_back();
+    else if (s_page == PAGE_MANAGE) go(s_list, s_slot - 1);
+    else if (s_page == PAGE_COPY) go(PAGE_MANAGE, 0);
     else mn_close();
 }
 static void key(int vk) {
@@ -291,9 +337,17 @@ static void key(int vk) {
     else if (vk == VK_RIGHT_) change(1, 0);
     else if (vk == VK_OK) choose();
     else if (vk == VK_ESC) back();
+    else if (vk == VK_MANAGE) manage();
 }
+static int is_list(void) { return s_page == PAGE_SAVE || s_page == PAGE_LOAD || s_page == PAGE_COPY; }
 static void click(int x, int y) {
     if (s_capture) return;
+    if (is_list()) {        /* a slot, or beside them: back, which is the other button in Kizuato */
+        int i = (y - SLOT_Y) / SLOT_H;
+        if (x >= SLOT_X0 && x <= SLOT_X1 && y >= SLOT_Y && i < LV_SLOTS) { s_sel = i; choose(); }
+        else back();
+        return;
+    }
     for (int i = 0; i < rows(); i++)
         if (y >= row_y(i) && y < row_y(i) + 26) {
             s_sel = i;
@@ -344,16 +398,65 @@ static void row(uint32_t *p, int i, const char *label, const char *value, int vx
     int end = text(p, vx, y, c, value);
     if (on && arrows) { text(p, vx - 22, y, c, "<"); text(p, end + 6, y, c, ">"); }
 }
+static const char *slot_date(int slot, char *v, size_t cap) {
+    char when[40]; int y, m, d, h, n;
+    if (!lv_slot(slot, when, sizeof when) || sscanf(when, "%d/%d/%d %d:%d", &y, &m, &d, &h, &n) != 5) snprintf(v, cap, "ーーーー");
+    else if (cfg.lang) snprintf(v, cap, "%04d/%02d/%02d  %02d.%02d", y, m, d, h, n);
+    else snprintf(v, cap, "%d年%d月%d日 %d時%02d分", y, m, d, h, n);
+    return v;
+}
+static void bar(uint32_t *p, int x0, int y0, int x1, int y1, uint32_t c) {     /* with the shadow the program gives its letters */
+    for (int pass = 0; pass < 2; pass++) for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
+        int px = x + (pass ? 0 : 2), py = y + (pass ? 0 : 2);
+        if (px < 640 && py < SCR_H) p[py * 640 + px] = pass ? c : 0xff000000u;
+    }
+}
+static char *wide(char *out, int v, int w) {        /* %!2d: digits in whole cells, blanks in front */
+    char b[12]; int n = snprintf(b, sizeof b, "%*d", w, v);
+    for (int i = 0; i < n; i++) {
+        int ch = b[i] == ' ' ? 0x3000 : 0xff10 + b[i] - '0';
+        *out++ = (char)(0xe0 | ch >> 12); *out++ = (char)(0x80 | (ch >> 6 & 63)); *out++ = (char)(0x80 | (ch & 63));
+    }
+    *out = 0;
+    return out;
+}
+/* The slots as Kizuato draws them.  Its first line also counts the times the game was begun, which this program does not keep. */
+static void slots(uint32_t *p) {
+    char v[120], when[40], *o; int d[6], e = cfg.lang;
+    if (s_status[0]) text(p, SLOT_X0, 8, WHITE, s_status);
+    else text(p, SLOT_X0, 8, WHITE, s_page == PAGE_SAVE ? tr("セーブするしおりを選択して下さい", "CHOOSE A SLOT TO SAVE TO") :
+        s_page == PAGE_LOAD ? tr("ロードするしおりを選択して下さい", "CHOOSE A SAVE TO LOAD") : tr("コピー先のしおりを選択して下さい", "CHOOSE A SLOT TO COPY TO"));
+    for (int i = 0; i < LV_SLOTS; i++) {
+        uint32_t c = i == s_sel ? WHITE : GREY; int y = i * SLOT_H;
+        bar(p, SLOT_X0, y + 40, SLOT_X1, y + 43, c); bar(p, SLOT_X0, y + 44, SLOT_X0 + 3, y + 155, c);
+        bar(p, SLOT_X1 - 3, y + 44, SLOT_X1, y + 155, c); bar(p, SLOT_X0, y + 152, SLOT_X1, y + 155, c);
+        if (e) snprintf(v, sizeof v, "SAVE %d", i + 1); else { o = v + snprintf(v, sizeof v, "しおり　"); wide(o, i + 1, 1); }
+        text(p, 96, y + 56, c, v);
+        if (!lv_slot(i + 1, when, sizeof when) || sscanf(when, "%d/%d/%d %d:%d:%d", &d[0], &d[1], &d[2], &d[3], &d[4], &d[5]) != 6) {
+            text(p, 272, y + 86, c, tr("データがありません", "NO DATA"));
+            continue;
+        }
+        if (e) {
+            snprintf(v, sizeof v, "%04d/%02d/%02d", d[0], d[1], d[2]); text(p, 272, y + 86, c, v);
+            snprintf(v, sizeof v, "%02d.%02d.%02d", d[3], d[4], d[5]); text(p, 272, y + 116, c, v);
+            continue;
+        }
+        o = wide(v, d[0], 4); o += sprintf(o, "年"); o = wide(o, d[1], 2); o += sprintf(o, "月"); o = wide(o, d[2], 2); sprintf(o, "日");
+        text(p, 272, y + 86, c, v);
+        o = wide(v, d[3], 2); o += sprintf(o, "時"); o = wide(o, d[4], 2); o += sprintf(o, "分"); o = wide(o, d[5], 2); sprintf(o, "秒");
+        text(p, 272, y + 116, c, v);
+    }
+}
 void mn_draw(uint32_t *p) {
     static const char *const scale[2][3] = { { "なめらか", "くっきり", "整数倍" }, { "SMOOTH", "SHARP", "WHOLE PIXELS" } };
     const char *yes = tr("する", "ON"), *no = tr("しない", "OFF");
-    char v[60], when[40];
+    char v[60];
     int e = cfg.lang;
     backdrop(p);
+    if (is_list()) { slots(p); return; }
     const char *title = s_page == PAGE_SET ? tr("設定", "SETTINGS") : s_page == PAGE_PAD ? tr("ボタンの設定", "CONTROLS") :
-        (s_page == PAGE_ASK ? s_ask_page : s_page) == PAGE_SAVE ? tr("保存", "SAVE") : tr("読み込み", "LOAD");
-    text(p, 26, 6, WHITE, title);
-    rule(p, 35);
+        (s_page == PAGE_ASK || s_page == PAGE_MANAGE ? s_list : s_page) == PAGE_SAVE ? tr("セーブ", "SAVE") : tr("ロード", "LOAD");
+    if (s_page != PAGE_ASK) { text(p, 26, 6, WHITE, title); rule(p, 35); }
     if (s_status[0]) text(p, 614 - text(NULL, 0, 0, 0, s_status), 6, WHITE, s_status);
     switch (s_page) {
     case PAGE_SET:
@@ -380,26 +483,23 @@ void mn_draw(uint32_t *p) {
         rule(p, row_y(P_STICK) - 6); rule(p, row_y(P_RESET) - 6);
         break;
     case PAGE_ASK:
-        if (s_ask_page == PAGE_SAVE) text(p, 52, 100, WHITE, tr("このデータに上書きしますか？", "SAVE OVER THIS DATA?"));
-        else {
-            text(p, 52, 84, WHITE, tr("読み込みますか？", "LOAD THIS DATA?"));
-            text(p, 52, 116, WHITE, tr("今の場面は失われます。", "THIS SCENE WILL BE LOST."));
-        }
-        row(p, 0, tr("はい", "YES"), NULL, 0, 0);
-        row(p, 1, tr("いいえ", "NO"), NULL, 0, 0);
+        if (s_ask == ASK_SAVE) snprintf(v, sizeof v, "%s", tr("セーブします", "SAVE."));
+        else if (s_ask == ASK_LOAD) snprintf(v, sizeof v, "%s", tr("ロードします", "LOAD."));
+        else if (s_ask == ASK_COPY) snprintf(v, sizeof v, e ? "COPY OVER SAVE %d." : "しおり %d に上書きします", s_to);
+        else snprintf(v, sizeof v, e ? "DELETE SAVE %d." : "しおり %d を削除します", s_slot);
+        text(p, ASK_X, ASK_Y, WHITE, v);
+        text(p, ASK_X, ASK_Y + 30, WHITE, tr("よろしいですか？", "ARE YOU SURE?"));
+        for (int i = 0; i < 2; i++)     /* the program's menus have no mark: the chosen one is white */
+            text(p, ASK_X + 48, row_y(i), i == s_sel ? WHITE : GREY, i ? tr("いいえ", "NO") : tr("はい", "YES"));
         break;
-    default:
-        for (int i = 0; i <= LV_SLOTS; i++) {
-            if (i == LV_SLOTS) { row(p, i, tr("戻る", "BACK"), NULL, 0, 0); break; }
-            int y, m, d, h, n;
-            snprintf(v, sizeof v, "%d", i + 1);
-            row(p, i, v, NULL, 0, 0);
-            if (!lv_slot(i + 1, when, sizeof when) || sscanf(when, "%d/%d/%d %d:%d", &y, &m, &d, &h, &n) != 5) snprintf(v, sizeof v, "ーーーー");
-            else if (e) snprintf(v, sizeof v, "%04d/%02d/%02d  %02d.%02d", y, m, d, h, n);
-            else snprintf(v, sizeof v, "%d年%d月%d日 %d時%02d分", y, m, d, h, n);
-            text(p, 110, row_y(i), i == s_sel ? WHITE : GREY, v);
-        }
-        rule(p, row_y(LV_SLOTS) - 5);
+    case PAGE_MANAGE:
+        snprintf(v, sizeof v, "%d", s_slot);
+        text(p, 52, 84, WHITE, v);
+        text(p, 110, 84, WHITE, slot_date(s_slot, v, sizeof v));
+        row(p, 0, tr("コピー", "COPY"), NULL, 0, 0);
+        row(p, 1, tr("削除", "DELETE"), NULL, 0, 0);
+        row(p, 2, tr("戻る", "BACK"), NULL, 0, 0);
+        break;
     }
 }
 
@@ -419,9 +519,11 @@ static void action(int act, int down) {
         if (!down) ov_hold(act == ACT_OK ? VK_OK : act == ACT_MENU ? VK_ESC : s_cancel_vk, 0);
         else if (act == ACT_OK) key(VK_OK);
         else if (act == ACT_CANCEL) key(VK_ESC);
+        else if (act == ACT_LOG) key(VK_MANAGE);
         return;
     }
     if (down && act != ACT_HOLD && act != ACT_SKIP && play_stop_skip()) return;     /* while it skips any of them ends that */
+    if (act == ACT_OK && down && play_in_log() && !ov_cursor_active()) return;   /* reading back: the arrows move; with the pointer out it is a click, as in the program */
     switch (act) {
     case ACT_OK: ov_hold(VK_OK, down); break;
     case ACT_CANCEL: if (down) s_cancel_vk = play_b_cancels() ? VK_ESC : VK_HIDE; ov_hold(s_cancel_vk, down); break;
@@ -517,7 +619,7 @@ int mn_event(const SDL_Event *e) {
         SDL_Keycode k = e->key.keysym.sym;
         int down = e->type == SDL_KEYDOWN, act = pc_action(k);
         if (k == SDLK_F1) { if (down && !e->key.repeat) ov_toggle(); return 1; }
-        if (act >= 0 && !(mn_is_open() && act != ACT_HOLD && act != ACT_CANCEL)) { if (!e->key.repeat) action(act, down); return 1; }
+        if (act >= 0 && !(mn_is_open() && act != ACT_HOLD && act != ACT_CANCEL && act != ACT_LOG)) { if (!e->key.repeat) action(act, down); return 1; }
         if (!mn_is_open()) return down && !e->key.repeat && play_stop_skip();
         if (down) key(k == SDLK_LEFT ? VK_LEFT_ : k == SDLK_RIGHT ? VK_RIGHT_ : k == SDLK_UP ? VK_UP_ : k == SDLK_DOWN ? VK_DOWN_ :
                       k == SDLK_RETURN || k == SDLK_SPACE ? VK_OK : k == SDLK_BACKSPACE || k == SDLK_ESCAPE ? VK_ESC : 0);

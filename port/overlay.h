@@ -42,7 +42,7 @@ void rc_close(void);                   /* the window was closed */
 int  rc_closing(void);
 #ifdef LVNSX
 /* lvnsx_save.c: saved games, slots 1..LV_SLOTS */
-#define LV_SLOTS 10
+#define LV_SLOTS 3      /* as many as Kizuato has, and as its screen holds */
 void lv_init(const char *save_dir);
 int  lv_slot(int slot, char *out, size_t cap);   /* 1 and when it was saved, 0 if there is none */
 int  lv_playing(void);                 /* the story runs: a load leaves it */

@@ -104,6 +104,7 @@ void ov_ask(const char *sjis, int buttons, int yes_no) {
     memset(&s_ask, 0, sizeof s_ask);
     s_ask.on = 1; s_ask.buttons = buttons; s_ask.answer = -1; s_ask.lines = 1;
     s_ask.name[0] = yes_no ? "はい" : "ＯＫ"; s_ask.name[1] = yes_no ? "いいえ" : "キャンセル";
+    s_ask.sel = yes_no && buttons > 1;      /* a question with yes and no begins on no */
     int n = 0, l = 0;
     for (const unsigned char *p = (const unsigned char *)sjis; *p; ) {
         int w = ((*p >= 0x81 && *p <= 0x9f) || (*p >= 0xe0 && *p <= 0xfc)) && p[1] ? 2 : 1;

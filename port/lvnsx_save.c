@@ -44,8 +44,34 @@ int lv_slot(int slot, char *out, size_t cap) {
     b[SIZE - 1] = b[0x3a] = b[0x3b] = 0;
     for (int i = 0; i < SIZE; i++) sum = (uint16_t)(sum + b[i]);
     if (sum != want || b[0xae]) return 0;
-    if (out) snprintf(out, cap, "%04d/%02d/%02d %02d:%02d", b[0xa6] | b[0xa7] << 8, b[0xa8], b[0xa9], b[0xaa], b[0xab]);
+    if (out) snprintf(out, cap, "%04d/%02d/%02d %02d:%02d:%02d", b[0xa6] | b[0xa7] << 8, b[0xa8], b[0xa9], b[0xaa], b[0xab], b[0xac]);
     return 1;
+}
+
+/* The port's own: the program has no way to copy or to remove a slot.  A copy is the file as it is, so the date
+ * goes with it; a removed slot has no file, as one that was never used. */
+static void slot_path(char *p, size_t cap, int slot) { snprintf(p, cap, "%s/MAXX_%02d.SAV", s_dir, slot); }
+int lv_copy(int from, int to) {
+    char p[1100]; uint8_t b[SIZE];
+    if (from == to || !lv_slot(from, NULL, 0)) return 0;
+    slot_path(p, sizeof p, from);
+    FILE *f = fopen(p, "rb");
+    if (!f) return 0;
+    size_t n = fread(b, 1, SIZE, f);
+    fclose(f);
+    if (n != SIZE) return 0;
+    slot_path(p, sizeof p, to);
+    if (!(f = rc_save_open(p, "wb"))) return 0;
+    fwrite(b, 1, SIZE, f);
+    return rc_save_close(f, p) == 0 && lv_slot(to, NULL, 0);
+}
+int lv_delete(int slot) {
+    char p[1100];
+    slot_path(p, sizeof p, slot);
+    remove(p);
+    FILE *f = fopen(p, "rb");
+    if (f) fclose(f);
+    return !f;
 }
 
 /* From inside a call of the program to Windows: its registers are put back. */
@@ -77,7 +103,7 @@ static int restore(void) {
     uint32_t a = (uint32_t)s_load, one = 1;
     s_load = 0;
     play_forget();
-    if ((rc_callback(0x4048d0, 1, &a) & 0xffff) != 1) { ov_notice("読み込めませんでした"); return 0; }
+    if ((rc_callback(0x4048d0, 1, &a) & 0xffff) != 1) { ov_notice("ロードできませんでした"); return 0; }
     rc_callback(0x40aed0, 0, NULL);
     rc_callback(0x40b240, 0, NULL);
     rc_callback(0x40b310, 0, NULL);

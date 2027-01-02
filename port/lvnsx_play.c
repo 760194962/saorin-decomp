@@ -83,6 +83,7 @@ int play_b_cancels(void) { return 1; }      /* the translated program does not t
 int play_b_cancels(void) { return s_menu && !s_game_menu; }
 #endif
 
+int play_in_log(void) { return s_log > 0; }
 /* X: the program reads back only from its menu; the way there is taken without showing the menu (play_hook). */
 void play_log(void) {
     if (s_log) WR(FLAGS, 2, RD(FLAGS, 2) | F_HIDE);

@@ -101,7 +101,7 @@ is skipped and Saorin starts directly. On a computer the same happens when `lvns
 | A | Enter | Confirm; next text |
 | B | X; Space hides the text, Esc is the right button | Cancel in menus; hide the text in the story |
 | Y | Esc | Game menu (the original's right click) |
-| X | B | Open the backlog (シナリオ回想) directly |
+| X | B | Open the backlog (シナリオ回想) directly; X or B leaves it (A does nothing there unless the pointer is showing: then it is a click and turns the page, as in the original). In the save and load lists: manage the slot |
 | L | A | Auto-read; stops at choices and menus |
 | Hold ZR | Hold Ctrl | Fast-forward |
 | R | Tab | Toggle fast-forward; stops at unread text (can be set to skip everything), choices and menus, or at any other button |
@@ -124,10 +124,14 @@ is skipped and Saorin starts directly. On a computer the same happens when `lvns
 - The side story is about 15,000 characters long. The *Shizuku* title screen and classroom at the start are part of the story: the
   main character is playing *Shizuku*.
 - The side story had no saves: the program has functions to write and read them, but neither the script nor the menus use them.
-  The port adds 「保存」 and 「読み込み」 to the ＋ page, with 10 slots (`save/MAXX_01.SAV`–`MAXX_10.SAV`, in the program's own format).
+  The port adds 「セーブ」 and 「ロード」 to the ＋ page, with 3 slots (`save/MAXX_01.SAV`–`MAXX_03.SAV`, in the program's own format),
+  drawn as Kizuato draws its own slot screen and in its words (the side story's font holds every character of it).
   A save holds the state at the start of the current text. Loading takes the same path as the original's
   「1つ前の選択肢に戻る」 (back to the previous choice) and works on the title screen and in the story; neither works during the opening
-  or the staff roll (`port/lvnsx_save.c`).
+  or the staff roll (`port/lvnsx_save.c`). In either screen B, or a tap beside the slots, goes back, and X on a used slot offers 「コピー」 (copy to another slot; the date goes
+  with it) and 「削除」 (delete; the slot is then like one never used). The questions before saving over, loading, copying over
+  and deleting are worded and placed as the program asks its own (「セーブします／よろしいですか？」) and start on 「いいえ」 (no),
+  as the program's do.
 - Also added to the side story: the settings page (drawn with the game's own font; 「％」 and 「／」, which it lacks, were drawn for the
   port, and English is in capitals because there are no lower-case letters); auto-read; two kinds of fast-forward (`g_skip`, which
   the program has but no menu offers, and 「見た文章は速く」); and skipping the Leaf logo with A, B or a tap. The port keeps its own
